@@ -134,6 +134,12 @@ spec:
             secretKeyRef:
               name: inkycal-secrets
               key: openai-api-key
+        - name: BlackForestLabsAPIKey
+          valueFrom:
+            secretKeyRef:
+              name: inkycal-secrets
+              key: bfl-api-key
+              optional: true
         - name: OpenAIImageModel
           valueFrom:
             configMapKeyRef:
