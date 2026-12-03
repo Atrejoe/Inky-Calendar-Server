@@ -29,7 +29,7 @@ jobs:
         KUBECONFORM_VERSION: v0.6.7
         KUBECONFORM_SHA256: 95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73
       run: |
-        curl -sSLf -o kubeconform.tar.gz \
+        curl -sSLf --proto '=https' --proto-redir '=https' -o kubeconform.tar.gz \
           "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
         echo "${KUBECONFORM_SHA256}  kubeconform.tar.gz" | sha256sum --check --strict
         sudo tar -xzf kubeconform.tar.gz -C /usr/local/bin kubeconform
