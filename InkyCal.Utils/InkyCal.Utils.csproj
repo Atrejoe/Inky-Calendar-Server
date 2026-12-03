@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-	<TargetFramework>net10.0</TargetFramework>
+	<TargetFramework>net11.0</TargetFramework>
 	<Features>flow-analysis</Features>
 	<GenerateDocumentationFile>true</GenerateDocumentationFile>
 	<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
@@ -39,7 +39,7 @@
 	  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 	</PackageReference>
 	<PackageReference Include="MiniProfiler.Shared" Version="4.5.4" />
-	<PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.14" />
+	<PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="11.0.0" />
 	<PackageReference Include="OpenAI-DotNet" Version="8.8.8" />
 	<PackageReference Include="Sentry" Version="7.1.0" />
 	<PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" />
@@ -53,7 +53,7 @@
 	</PackageReference>
 	<PackageReference Include="StackExchange.Redis" Version="3.4.20" />
 	<PackageReference Include="System.Reflection.TypeExtensions" Version="4.7.0" />
-	<PackageReference Include="System.Threading.RateLimiting" Version="10.0.14" />
+	<PackageReference Include="System.Threading.RateLimiting" Version="11.0.0" />
   </ItemGroup>
 
   <ItemGroup>
