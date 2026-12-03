@@ -20,9 +20,8 @@ namespace InkyCal.Server.Pages
 			if (Panel == null)
 				return;
 
+			// An event handler: Blazor renders again afterwards.
 			this.Panel.Starred = await PanelRepository.ToggleStar(Panel);
-
-			StateHasChanged();
 		}
 	}
 }

@@ -77,8 +77,6 @@ namespace InkyCal.Server.Pages
 			var victim = Panel.Panels.OrderBy(x => x.SortIndex).ToList()[currentIndex];
 			//Urls are case-sensitive
 			Panel.Panels.Remove(victim);
-
-			StateHasChanged();
 		}
 
 		private int currentIndex;
