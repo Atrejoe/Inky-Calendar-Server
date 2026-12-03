@@ -20,12 +20,15 @@ jobs:
     steps:
     - uses: actions/checkout@v7
 
-    - uses: azure/setup-helm@v4
+    # Pinned to a commit (v4.3.1): a tag can be moved to other code.
+    - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4
 
+    # Built with Go, which checks the module against the Go checksum database, rather than a
+    # downloaded binary nothing verifies. The runner has Go installed.
     - name: Install kubeconform
       run: |
-        curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz \
-          | tar -xz -C /usr/local/bin kubeconform
+        go install github.com/yannh/kubeconform/cmd/kubeconform@v0.6.7
+        echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
     - name: Lint
       run: |
