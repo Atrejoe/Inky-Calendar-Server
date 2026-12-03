@@ -1,6 +1,6 @@
 # Every optional part switched on, for CI to render and validate.
-redis:
-  enabled: true
+cache:
+  type: Redis
 redisInsight:
   enabled: true
 mssql:

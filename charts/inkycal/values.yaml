@@ -71,11 +71,6 @@ config:
     server: ""
     database: InkyCal
     user: ""
-  cache:
-    # Memory or Redis. With redis.enabled it is always Redis: the chart's own. Redis elsewhere: set
-    # Redis here and the connection string in the Secret (redis-connection-string).
-    type: Memory
-    memorySizeLimit: "524288000"
 
 # Sensitive settings. By default they come from an existing Secret (made with apply-secrets.ps1 or
 # a SealedSecret), with the keys listed in k8s/secrets.env.template.
@@ -89,10 +84,26 @@ secrets:
     googleOAuthClientSecret: google-oauth-client-secret
     openWeatherApiKey: openweather-api-key
     openAIApiKey: openai-api-key
-    redisConnectionString: redis-connection-string
 
+# Where InkyCal caches rendered panels and fetched data.
+cache:
+  # Memory: in each web pod; no Redis is deployed.
+  # Redis: shared by all web pods. The chart deploys Redis (see redis below) and connects to it,
+  #   unless an external Redis is given under cache.redis.external.
+  type: Memory
+  # Bytes, for the Memory cache.
+  memorySizeLimit: "524288000"
+  redis:
+    # An external Redis instead of the chart's own: a StackExchange.Redis connection string, e.g.
+    # "redis.example.com:6379,password=…,ssl=true". Give it directly, or (when it holds a password)
+    # from a Secret.
+    external:
+      connectionString: ""
+      existingSecret: ""
+      existingSecretKey: redis-connection-string
+
+# The Redis the chart deploys with cache.type Redis and no external Redis.
 redis:
-  enabled: false
   image:
     repository: redis
     tag: 8-alpine
@@ -114,7 +125,7 @@ redis:
       ephemeral-storage: 64Mi
 
 redisInsight:
-  # Needs redis.enabled.
+  # Only deployed alongside the chart's own Redis.
   enabled: false
   image:
     repository: redis/redisinsight
