@@ -48,7 +48,6 @@
 	</PackageReference>
 	<PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
 	<PackageReference Include="System.Runtime.Caching" Version="11.0.0" />
-	<PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
   </ItemGroup>
 
   <ItemGroup>
