@@ -4,8 +4,8 @@ config:
 web:
   dataProtection:
     create: false
-redis:
-  enabled: true
+cache:
+  type: Redis
 mssql:
   enabled: true
   existingSecret: inkycal-secrets

@@ -1,4 +1,4 @@
-{{- if and .Values.redis.enabled .Values.redisInsight.enabled }}
+{{- if and (include "inkycal.redisDeploy" .) .Values.redisInsight.enabled }}
 {{- $ri := .Values.redisInsight }}
 # Pre-configured connections to every Redis pod.
 apiVersion: v1
