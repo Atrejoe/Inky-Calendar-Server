@@ -437,10 +437,10 @@ The image should be in a style of 19th century litograph or metal plate print as
 			catch (Exception ex)
 			{
 				// Do not cancel writing to the console, as this is a background task and we want to log the error
-				await Console.Error.WriteLineAsync(ex.Message)
-						.ContinueWith(async x => await Console.Error.WriteLineAsync(ex.StackTrace), CancellationToken.None)
-						.ContinueWith(async x => await Console.Error.WriteLineAsync(ex.InnerException?.Message), CancellationToken.None)
-						.ContinueWith(async x => await Console.Error.WriteLineAsync(ex.InnerException?.StackTrace), CancellationToken.None);
+				await Console.Error.WriteLineAsync(ex.Message, CancellationToken.None);
+				await Console.Error.WriteLineAsync(ex.StackTrace, CancellationToken.None);
+				await Console.Error.WriteLineAsync(ex.InnerException?.Message, CancellationToken.None);
+				await Console.Error.WriteLineAsync(ex.InnerException?.StackTrace, CancellationToken.None);
 				throw;
 			}
 

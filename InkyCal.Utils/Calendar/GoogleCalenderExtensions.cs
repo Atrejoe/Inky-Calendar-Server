@@ -283,7 +283,8 @@ namespace InkyCal.Utils.Calendar
 				}
 				catch (Exception ex)
 				{
-					await Console.Error.WriteLineAsync(ex.ToString());
+					// Not cancelled: the error is logged even when the request was.
+					await Console.Error.WriteLineAsync(ex.ToString(), CancellationToken.None);
 					sbErrors.AppendLine(ex.ToString());
 					throw;
 				}
