@@ -1,0 +1,10 @@
+apiVersion: v2
+name: inkycal
+description: InkyCal server, with optional Redis cache, Redis Insight and SQL Server
+type: application
+version: 0.1.0
+# The image tag used when image.tag is empty.
+appVersion: "redis"
+home: https://github.com/Atrejoe/Inky-Calendar-Server
+sources:
+  - https://github.com/Atrejoe/Inky-Calendar-Server
