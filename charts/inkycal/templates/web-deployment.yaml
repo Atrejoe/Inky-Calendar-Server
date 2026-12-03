@@ -1,0 +1,188 @@
+{{- $cm := .Values.config.configMapName }}
+{{- $secret := .Values.secrets.existingSecret }}
+{{- $keys := .Values.secrets.keys }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    {{- include "inkycal.labels" . | nindent 4 }}
+    app: inkycal
+    component: web
+  {{- with .Values.web.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector:
+    matchLabels:
+      app: inkycal
+      component: web
+  template:
+    metadata:
+      labels:
+        app: inkycal
+        component: web
+      annotations:
+        # Restart the pods when the settings change.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.web.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      containers:
+      - name: web
+        image: {{ include "inkycal.webImage" . }}
+        imagePullPolicy: {{ .Values.web.image.pullPolicy }}
+        ports:
+        - containerPort: 5000
+          protocol: TCP
+        env:
+        - name: ASPNETCORE_URLS
+          value: http://0.0.0.0:5000/
+        - name: ASPNETCORE_HTTP_PORTS
+          value: "5000"
+        - name: DatabaseEnabled
+          value: "true"
+        - name: DB_Server
+          valueFrom:
+            configMapKeyRef:
+              name: {{ $cm }}
+              key: DB_Server
+        - name: DB_Database
+          valueFrom:
+            configMapKeyRef:
+              name: {{ $cm }}
+              key: DB_Database
+        - name: DB_User
+          valueFrom:
+            configMapKeyRef:
+              name: {{ $cm }}
+              key: DB_User
+        - name: DB_Password
+          valueFrom:
+            secretKeyRef:
+              {{- if .Values.mssql.enabled }}
+              name: {{ include "inkycal.mssqlSecretName" . }}
+              key: {{ include "inkycal.mssqlSecretKey" . }}
+              {{- else }}
+              name: {{ $secret }}
+              key: {{ $keys.dbPassword }}
+              {{- end }}
+        - name: ConnectionStrings__DefaultConnection
+          value: "Server=$(DB_Server);Database=$(DB_Database);User=$(DB_User);Password=$(DB_Password);MultipleActiveResultSets=true;Connect Timeout=10;Encrypt=False;"
+        - name: "Cache:Type"
+          valueFrom:
+            configMapKeyRef:
+              name: {{ $cm }}
+              key: Cache__Type
+              optional: true
+        - name: "Cache:Memory:SizeLimit"
+          valueFrom:
+            configMapKeyRef:
+              name: {{ $cm }}
+              key: Cache__Memory__SizeLimit
+              optional: true
+        - name: "Cache:Redis:ConnectionString"
+          {{- if .Values.redis.enabled }}
+          value: {{ include "inkycal.redisConnectionString" . | quote }}
+          {{- else }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secret }}
+              key: {{ $keys.redisConnectionString }}
+              optional: true
+          {{- end }}
+        - name: BugSnagAPIKey
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secret }}
+              key: {{ $keys.bugsnagApiKey }}
+              optional: true
+        - name: SentryDSN
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secret }}
+              key: {{ $keys.sentryDsn }}
+              optional: true
+        - name: TZ
+          valueFrom:
+            configMapKeyRef:
+              name: {{ $cm }}
+              key: TZ
+        - name: "GoogleOAuth:Enabled"
+          valueFrom:
+            configMapKeyRef:
+              name: {{ $cm }}
+              key: GoogleOAuth__Enabled
+        - name: "GoogleOAuth:ClientId"
+          valueFrom:
+            configMapKeyRef:
+              name: {{ $cm }}
+              key: GoogleOAuth__ClientId
+        - name: "GoogleOAuth:ClientSecret"
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secret }}
+              key: {{ $keys.googleOAuthClientSecret }}
+              optional: true
+        - name: "GoogleOAuth:ProjectId"
+          valueFrom:
+            configMapKeyRef:
+              name: {{ $cm }}
+              key: GoogleOAuth__ProjectId
+        - name: "GoogleOAuth:Website"
+          valueFrom:
+            configMapKeyRef:
+              name: {{ $cm }}
+              key: GoogleOAuth__Website
+        - name: "GoogleOAuth:InkyCalRoot"
+          valueFrom:
+            configMapKeyRef:
+              name: {{ $cm }}
+              key: GoogleOAuth__InkyCalRoot
+        - name: TraceQueries
+          valueFrom:
+            configMapKeyRef:
+              name: {{ $cm }}
+              key: TraceQueries
+        - name: OpenWeatherAPIKey
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secret }}
+              key: {{ $keys.openWeatherApiKey }}
+              optional: true
+        - name: OpenAIAPIKey
+          valueFrom:
+            secretKeyRef:
+              name: {{ $secret }}
+              key: {{ $keys.openAIApiKey }}
+              optional: true
+        {{- with .Values.web.extraEnv }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        securityContext:
+          {{- include "inkycal.containerSecurity" 1000 | nindent 10 }}
+        resources:
+          {{- toYaml .Values.web.resources | nindent 10 }}
+        volumeMounts:
+        - name: dataprotection-keys
+          mountPath: /home/nonroot/.aspnet/DataProtection-Keys
+      volumes:
+      - name: dataprotection-keys
+        persistentVolumeClaim:
+          claimName: {{ .Values.web.dataProtection.claimName }}
+      restartPolicy: Always
+      {{- with .Values.web.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.web.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.web.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

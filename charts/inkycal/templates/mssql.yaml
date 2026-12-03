@@ -1,0 +1,122 @@
+{{- if .Values.mssql.enabled }}
+{{- $m := .Values.mssql }}
+{{- if not $m.existingSecret }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mssql
+  labels:
+    {{- include "inkycal.labels" . | nindent 4 }}
+    app: inkycal
+    component: mssql
+type: Opaque
+stringData:
+  # No generated password: Argo CD renders without the cluster, so it would change on every sync.
+  sa-password: {{ required "mssql.enabled needs mssql.saPassword or mssql.existingSecret" $m.saPassword | quote }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mssql
+  labels:
+    {{- include "inkycal.labels" . | nindent 4 }}
+    app: inkycal
+    component: mssql
+spec:
+  serviceName: mssql
+  # SQL Server doesn't share its data files: one instance.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inkycal
+      component: mssql
+  template:
+    metadata:
+      labels:
+        app: inkycal
+        component: mssql
+    spec:
+      automountServiceAccountToken: false # SQL Server does not use the Kubernetes API
+      securityContext:
+        # The image runs as the mssql user (10001); it must own its data files.
+        fsGroup: 10001
+      {{- with $m.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: mssql
+        image: {{ $m.image.repository }}:{{ $m.image.tag }}
+        imagePullPolicy: {{ $m.image.pullPolicy }}
+        ports:
+        - containerPort: 1433
+          protocol: TCP
+          name: mssql
+        env:
+        - name: ACCEPT_EULA
+          value: "Y"
+        - name: MSSQL_PID
+          value: {{ $m.edition | quote }}
+        - name: MSSQL_SA_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "inkycal.mssqlSecretName" . }}
+              key: {{ include "inkycal.mssqlSecretKey" . }}
+        resources:
+          {{- toYaml $m.resources | nindent 10 }}
+        volumeMounts:
+        - name: mssql-data
+          mountPath: /var/opt/mssql
+        startupProbe:
+          tcpSocket:
+            port: 1433
+          periodSeconds: 5
+          # Up to 5 minutes for the first start, which sets up the system databases.
+          failureThreshold: 60
+        livenessProbe:
+          tcpSocket:
+            port: 1433
+          periodSeconds: 20
+        readinessProbe:
+          tcpSocket:
+            port: 1433
+          periodSeconds: 10
+        securityContext:
+          {{- include "inkycal.containerSecurity" 10001 | nindent 10 }}
+      restartPolicy: Always
+  volumeClaimTemplates:
+  - metadata:
+      name: mssql-data
+      labels:
+        app: inkycal
+        component: mssql
+    spec:
+      accessModes:
+      - {{ $m.persistence.accessMode }}
+      resources:
+        requests:
+          storage: {{ $m.persistence.size }}
+      {{- with $m.persistence.storageClassName }}
+      storageClassName: {{ . | quote }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mssql
+  labels:
+    {{- include "inkycal.labels" . | nindent 4 }}
+    app: inkycal
+    component: mssql
+spec:
+  type: ClusterIP
+  ports:
+  - name: mssql
+    port: 1433
+    targetPort: 1433
+    protocol: TCP
+  selector:
+    app: inkycal
+    component: mssql
+{{- end }}

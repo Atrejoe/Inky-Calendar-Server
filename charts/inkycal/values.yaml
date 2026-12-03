@@ -1,0 +1,167 @@
+# Default values for the InkyCal chart.
+#
+# Resource names, labels and selectors match the plain manifests that used to live in k8s/, so the
+# chart can take over a running deployment in place (same Deployment, Services, PVC and StatefulSet).
+
+web:
+  replicas: 2
+  image:
+    repository: docker.io/atreyu/inkycal.server
+    # Empty: the chart's appVersion.
+    tag: ""
+    pullPolicy: Always
+  # Keel keeps the image up to date: https://keel.sh
+  annotations:
+    keel.sh/approvals: "1"
+    keel.sh/match-tag: "true"
+    keel.sh/policy: force
+    keel.sh/pollSchedule: "@every 1m"
+    keel.sh/trigger: poll
+  podAnnotations: {}
+  resources:
+    limits:
+      cpu: "4"
+      memory: 6Gi
+    requests:
+      # Panel rendering (drawing, quantizing, GIF encoding) is CPU-bound and sub-panels render in
+      # parallel: request enough CPU to not be throttled on a busy node.
+      cpu: 500m
+      memory: 512Mi
+  # Extra environment variables, e.g. ASPNETCORE_ENVIRONMENT.
+  extraEnv: []
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  service:
+    port: 80
+    # Keeps a user on one pod for 3 hours.
+    sessionAffinityTimeoutSeconds: 10800
+  # ASP.NET Core data protection keys, shared by all replicas so sign-ins survive a restart.
+  dataProtection:
+    claimName: dataprotection-keys-pvc
+    # False to use an existing claim named claimName.
+    create: true
+    accessMode: ReadWriteMany
+    size: 1Mi
+    storageClassName: ""
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    hosts: []
+    #  - host: inkycal.example.com
+    #    paths: ["/"]
+    tls: []
+
+# Non-sensitive settings, rendered into the ConfigMap the web pods read (formerly config.env).
+config:
+  # False to use an existing ConfigMap named configMapName instead (e.g. made by apply-config.ps1).
+  create: true
+  configMapName: inkycal-config
+  TZ: Europe/Amsterdam
+  TraceQueries: "false"
+  googleOAuth:
+    enabled: "false"
+    clientId: ""
+    projectId: ""
+    website: ""
+    inkyCalRoot: /
+  database:
+    # Ignored when mssql.enabled: then the chart's own SQL Server is used.
+    server: ""
+    database: InkyCal
+    user: ""
+  cache:
+    # Memory or Redis. With redis.enabled it is always Redis: the chart's own. Redis elsewhere: set
+    # Redis here and the connection string in the Secret (redis-connection-string).
+    type: Memory
+    memorySizeLimit: "524288000"
+
+# Sensitive settings. By default they come from an existing Secret (made with apply-secrets.ps1 or
+# a SealedSecret), with the keys listed in k8s/secrets.env.template.
+secrets:
+  existingSecret: inkycal-secrets
+  # Optional keys may be missing from the Secret.
+  keys:
+    dbPassword: db-password
+    bugsnagApiKey: bugsnag-api-key
+    sentryDsn: sentry-dsn
+    googleOAuthClientSecret: google-oauth-client-secret
+    openWeatherApiKey: openweather-api-key
+    openAIApiKey: openai-api-key
+    redisConnectionString: redis-connection-string
+
+redis:
+  enabled: false
+  image:
+    repository: redis
+    tag: 8-alpine
+    pullPolicy: IfNotPresent
+  # One master (redis-0) and replicas of it.
+  replicas: 3
+  maxmemory: 512mb
+  persistence:
+    size: 5Gi
+    storageClassName: nfs-readwriteonce
+  resources:
+    limits:
+      cpu: "1"
+      memory: 768Mi
+      ephemeral-storage: 256Mi
+    requests:
+      cpu: 100m
+      memory: 512Mi
+      ephemeral-storage: 64Mi
+
+redisInsight:
+  # Needs redis.enabled.
+  enabled: false
+  image:
+    repository: redis/redisinsight
+    tag: "3.8.0"
+    pullPolicy: IfNotPresent
+  ingress:
+    enabled: true
+    className: tailscale
+    host: inkycal-redisinsight
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+      ephemeral-storage: 512Mi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+      ephemeral-storage: 128Mi
+
+# A SQL Server in the cluster for InkyCal's database. Off by default: InkyCal then uses
+# config.database.server.
+mssql:
+  enabled: false
+  image:
+    repository: mcr.microsoft.com/mssql/server
+    tag: 2022-latest
+    pullPolicy: IfNotPresent
+  # Developer, Express, Standard, Enterprise or a product key. Express is free for production use.
+  edition: Express
+  # An existing Secret (e.g. a SealedSecret) holding the sa password under existingSecretKey.
+  # Preferred: it keeps the password out of the values.
+  existingSecret: ""
+  existingSecretKey: sa-password
+  # Otherwise the sa password itself; one of the two is required.
+  saPassword: ""
+  # SQL Server images are built for amd64 only.
+  nodeSelector:
+    kubernetes.io/arch: amd64
+  persistence:
+    size: 10Gi
+    accessMode: ReadWriteOnce
+    storageClassName: nfs-readwriteonce
+  resources:
+    limits:
+      cpu: "2"
+      memory: 4Gi
+    requests:
+      cpu: 250m
+      # SQL Server needs at least 2 GB of memory.
+      memory: 2Gi

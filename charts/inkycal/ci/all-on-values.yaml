@@ -1,0 +1,15 @@
+# Every optional part switched on, for CI to render and validate.
+redis:
+  enabled: true
+redisInsight:
+  enabled: true
+mssql:
+  enabled: true
+  saPassword: Not-a-real-password-1
+web:
+  ingress:
+    enabled: true
+    className: nginx
+    hosts:
+      - host: inkycal.example.com
+        paths: ["/"]
