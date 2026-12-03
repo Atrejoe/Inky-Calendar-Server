@@ -78,6 +78,23 @@ jobs:
         render --set cache.type=redis > /dev/null 2>&1 && fail "An unknown cache type must fail"
         echo "Cache type checks passed"
 
+    - name: Restarts are handled gently
+      run: |
+        render() { helm template inkycal charts/inkycal --namespace inkycal "$@"; }
+        fail() { echo "::error::$1"; exit 1; }
+
+        out=$(render)
+        grep -q '^kind: PodDisruptionBudget' <<<"$out" || fail "Two replicas must get a PodDisruptionBudget"
+        grep -q 'path: /health/live' <<<"$out" || fail "The web pods must be probed on /health/live"
+        grep -q 'maxUnavailable: 0' <<<"$out" || fail "Rolling updates must start a new pod first"
+
+        out=$(render --set web.replicas=1)
+        grep -q '^kind: PodDisruptionBudget' <<<"$out" && fail "One replica must not get a PodDisruptionBudget (it would block draining)"
+
+        out=$(render --set web.service.sessionAffinity=None)
+        grep -q 'sessionAffinityConfig' <<<"$out" && fail "Without affinity there's no affinity config"
+        echo "Restart checks passed"
+
     - name: SQL Server without a password must fail
       run: |
         if helm template inkycal charts/inkycal --set mssql.enabled=true > /dev/null 2>&1; then

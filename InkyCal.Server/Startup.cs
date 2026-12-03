@@ -378,6 +378,9 @@ namespace InkyCal.Server
 				endpoints.MapControllers();
 				endpoints.MapBlazorHub();
 				endpoints.MapFallbackToPage("/_Host");
+				// Liveness: the app itself responds. No dependency checks, so a database outage
+				// doesn't restart pods or take them all out of the Service (Kubernetes probes).
+				endpoints.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 				endpoints.MapHealthChecks("/health"
 				, new HealthCheckOptions
 				{

@@ -32,8 +32,43 @@ web:
   nodeSelector: {}
   tolerations: []
   affinity: {}
+
+  # Restarts (a Keel update, a node drained) without dropping users more than needed.
+  # Start a new pod before stopping an old one.
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
+  # Probes on /health/live: the app responds. Not /health, which also checks the database and Redis:
+  # an outage there shouldn't restart pods or take them all out of the Service.
+  probes:
+    enabled: true
+    path: /health/live
+    # Up to 5 minutes to start: database migrations run on start.
+    startup:
+      periodSeconds: 5
+      failureThreshold: 60
+    readiness:
+      periodSeconds: 5
+      failureThreshold: 3
+    liveness:
+      periodSeconds: 15
+      failureThreshold: 4
+  # On stop, keep serving this long before shutting down: the Service and cloudflared stop sending
+  # new connections first.
+  preStopSleepSeconds: 10
+  terminationGracePeriodSeconds: 40
+  # Keep at least one pod running while nodes are drained. Only with more than one replica.
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
   service:
     port: 80
+    # ClientIP or None. Behind cloudflared the Service sees cloudflared's address, not the visitor's,
+    # so this mostly spreads load per cloudflared pod. The app opens its Blazor connection as a
+    # single WebSocket (no negotiate request), which stays on one pod without affinity; affinity
+    # still helps a dropped WebSocket reconnect to the pod holding its circuit.
+    sessionAffinity: ClientIP
     # Keeps a user on one pod for 3 hours.
     sessionAffinityTimeoutSeconds: 10800
   # ASP.NET Core data protection keys, shared by all replicas so sign-ins survive a restart.
