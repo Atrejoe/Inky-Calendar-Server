@@ -7,6 +7,9 @@
 	<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
 	<WarningsAsErrors />
 	<NoWarn />
+	<!-- S6966 fires in Microsoft.AspNetCore.Identity.UI's own pages (11.0.0, _Layout.cshtml), which this
+	     project compiles but can't change. It stays a warning. -->
+	<WarningsNotAsErrors>$(WarningsNotAsErrors);S6966</WarningsNotAsErrors>
 	<UserSecretsId>ef330956-86ef-4986-bab6-740de0fbd262</UserSecretsId>
 	<DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
 	<RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
