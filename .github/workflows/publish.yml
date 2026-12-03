@@ -9,18 +9,17 @@ on:
       - completed
     branches: [develop, main, master, feature/redis]
 
-permissions:
-  actions: read
-  contents: read
-
 jobs:
   on-failure:
+    permissions: {}
     runs-on: ubuntu-latest
     if: ${{ github.event.workflow_run.conclusion == 'failure' }}
     steps:
       - run: echo 'Build and/or test failed, not deploying'
 
   check-prerequisites:
+    permissions:
+      actions: read # Reads the workflow runs of the commit
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     name: Check Docker build and tests succeeded
     runs-on: ubuntu-latest
@@ -48,6 +47,8 @@ jobs:
         echo "ready=$ready" >> "$GITHUB_OUTPUT"
 
   publish:
+    permissions:
+      contents: read
     needs: check-prerequisites
     if: ${{ needs.check-prerequisites.outputs.ready == 'true' }}
     name: Publish to docker.io
