@@ -8,11 +8,10 @@ on:
   push:
     branches: [develop]
 
-permissions:
-  contents: read
-
 jobs:
   pull-request-title:
+    permissions:
+      contents: read
     if: ${{ github.event_name == 'pull_request' }}
     name: Pull request title
     runs-on: ubuntu-latest
@@ -25,6 +24,8 @@ jobs:
       run: .github/scripts/check-commit-message.sh "$TITLE"
 
   commits:
+    permissions:
+      contents: read
     if: ${{ github.event_name == 'push' }}
     name: Pushed commits
     runs-on: ubuntu-latest

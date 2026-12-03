@@ -9,16 +9,15 @@ on:
     branches: [develop]
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
-
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
   release-please:
+    permissions:
+      contents: write # Tags and releases
+      pull-requests: write # Release pull request
     name: Release pull request / release
     runs-on: ubuntu-latest
     outputs:
@@ -33,6 +32,8 @@ jobs:
         manifest-file: .release-please-manifest.json
 
   publish:
+    permissions:
+      contents: read
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created == 'true' }}
     name: Publish release

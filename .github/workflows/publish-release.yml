@@ -19,11 +19,10 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: read
-
 jobs:
   publish:
+    permissions:
+      contents: read
     name: Publish to docker.io
     runs-on: ubuntu-latest
     env:
