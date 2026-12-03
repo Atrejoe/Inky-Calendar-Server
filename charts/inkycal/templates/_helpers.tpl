@@ -33,7 +33,28 @@ runAsUser: {{ . }}
 {{ if .Values.mssql.existingSecret }}{{ .Values.mssql.existingSecretKey }}{{ else }}sa-password{{ end }}
 {{- end }}
 
-{{/* The Redis connection string: the chart's Redis, read/write split, when it is deployed. */}}
+{{/* The cache type, checked: Memory or Redis. */}}
+{{- define "inkycal.cacheType" -}}
+{{- $type := .Values.cache.type -}}
+{{- if not (has $type (list "Memory" "Redis")) -}}
+{{- fail (printf "cache.type must be Memory or Redis, not %q" $type) -}}
+{{- end -}}
+{{ $type }}
+{{- end }}
+
+{{/* "true" when an external Redis is given. */}}
+{{- define "inkycal.redisExternal" -}}
+{{- with .Values.cache.redis.external -}}
+{{- if or .connectionString .existingSecret }}true{{ end -}}
+{{- end -}}
+{{- end }}
+
+{{/* "true" when the chart deploys its own Redis: cache type Redis, and no external Redis. */}}
+{{- define "inkycal.redisDeploy" -}}
+{{- if and (eq (include "inkycal.cacheType" .) "Redis") (not (include "inkycal.redisExternal" .)) }}true{{ end -}}
+{{- end }}
+
+{{/* The connection string to the chart's own Redis: writes to the master, reads from any pod. */}}
 {{- define "inkycal.redisConnectionString" -}}
 redis-master.{{ .Release.Namespace }}.svc.cluster.local:6379,redis-headless.{{ .Release.Namespace }}.svc.cluster.local:6379,abortConnect=false
 {{- end }}

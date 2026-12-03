@@ -72,28 +72,26 @@ spec:
               {{- end }}
         - name: ConnectionStrings__DefaultConnection
           value: "Server=$(DB_Server);Database=$(DB_Database);User=$(DB_User);Password=$(DB_Password);MultipleActiveResultSets=true;Connect Timeout=10;Encrypt=False;"
+        # The cache comes from the values, not the ConfigMap, so it always matches whether the
+        # chart deploys Redis.
         - name: "Cache:Type"
-          valueFrom:
-            configMapKeyRef:
-              name: {{ $cm }}
-              key: Cache__Type
-              optional: true
+          value: {{ include "inkycal.cacheType" . | quote }}
         - name: "Cache:Memory:SizeLimit"
-          valueFrom:
-            configMapKeyRef:
-              name: {{ $cm }}
-              key: Cache__Memory__SizeLimit
-              optional: true
+          value: {{ .Values.cache.memorySizeLimit | quote }}
+        {{- if eq (include "inkycal.cacheType" .) "Redis" }}
+        {{- $external := .Values.cache.redis.external }}
         - name: "Cache:Redis:ConnectionString"
-          {{- if .Values.redis.enabled }}
+          {{- if include "inkycal.redisDeploy" . }}
           value: {{ include "inkycal.redisConnectionString" . | quote }}
-          {{- else }}
+          {{- else if $external.existingSecret }}
           valueFrom:
             secretKeyRef:
-              name: {{ $secret }}
-              key: {{ $keys.redisConnectionString }}
-              optional: true
+              name: {{ $external.existingSecret }}
+              key: {{ $external.existingSecretKey }}
+          {{- else }}
+          value: {{ $external.connectionString | quote }}
           {{- end }}
+        {{- end }}
         - name: BugSnagAPIKey
           valueFrom:
             secretKeyRef:
