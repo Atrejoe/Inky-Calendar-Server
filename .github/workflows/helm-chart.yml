@@ -52,6 +52,32 @@ jobs:
           echo "::endgroup::"
         done
 
+    - name: The cache type decides whether Redis is deployed
+      run: |
+        set -o pipefail
+        render() { helm template inkycal charts/inkycal --namespace inkycal "$@"; }
+        redis_deployed() { grep -q -E '^kind: StatefulSet' <<<"$1" && grep -q -E '^  name: redis$' <<<"$1"; }
+        fail() { echo "::error::$1"; exit 1; }
+
+        out=$(render)
+        redis_deployed "$out" && fail "Memory (the default) must not deploy Redis"
+        grep -q 'Cache:Redis:ConnectionString' <<<"$out" && fail "Memory must not set a Redis connection string"
+
+        out=$(render --set cache.type=Redis)
+        redis_deployed "$out" || fail "Redis must deploy Redis"
+        grep -q 'redis-master.inkycal.svc.cluster.local:6379' <<<"$out" || fail "Redis must connect to the chart's Redis"
+
+        out=$(render --set cache.type=Redis --set cache.redis.external.connectionString=redis.example.com:6379)
+        redis_deployed "$out" && fail "An external Redis must not deploy Redis"
+        grep -q 'redis.example.com:6379' <<<"$out" || fail "An external Redis must be connected to"
+
+        out=$(render --values charts/inkycal/ci/external-redis-values.yaml)
+        redis_deployed "$out" && fail "An external Redis from a Secret must not deploy Redis"
+        grep -q 'name: redisinsight$' <<<"$out" && fail "Redis Insight comes only with the chart's Redis"
+
+        render --set cache.type=redis > /dev/null 2>&1 && fail "An unknown cache type must fail"
+        echo "Cache type checks passed"
+
     - name: SQL Server without a password must fail
       run: |
         if helm template inkycal charts/inkycal --set mssql.enabled=true > /dev/null 2>&1; then

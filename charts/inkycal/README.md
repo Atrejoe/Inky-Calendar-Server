@@ -4,14 +4,26 @@ Deploys the InkyCal server, and optionally:
 
 | Part | Value | Default |
 | --- | --- | --- |
-| Redis cache (one master, replicas) | `redis.enabled` | off |
-| Redis Insight, behind a Tailscale ingress | `redisInsight.enabled` (needs Redis) | off |
+| Redis cache (one master, replicas) | `cache.type: Redis` | Memory |
+| Redis Insight, behind a Tailscale ingress | `redisInsight.enabled` (with the chart's Redis) | off |
 | SQL Server for InkyCal's database | `mssql.enabled` | off |
 | Ingress for the web app | `web.ingress.enabled` | off |
 
 ```bash
 helm upgrade --install inkycal charts/inkycal --namespace inkycal --create-namespace -f my-values.yaml
 ```
+
+## Cache
+
+`cache.type` is the one choice:
+
+- **Memory** (default): each web pod caches in its own memory. No Redis is deployed.
+- **Redis**: the web pods share a Redis cache. The chart deploys Redis (`redis`, one master and
+  replicas) and connects to it in the release's namespace: writes to `redis-master`, reads from any
+  pod through `redis-headless`.
+- **Redis, external**: give `cache.redis.external.connectionString`, or
+  `cache.redis.external.existingSecret` (key `redis-connection-string`) when it holds a password.
+  The chart then deploys no Redis and connects to that one.
 
 ## Settings and secrets
 
@@ -44,7 +56,7 @@ objects in place: the `web` Deployment and Service, the `dataprotection-keys-pvc
 survive) and the `redis` StatefulSet with its volumes.
 
 1. Put the current settings in the values: copy `config.env` into `config`, and set
-   `redis.enabled` and `redisInsight.enabled` to match the cluster.
+   `cache.type: Redis` and `redisInsight.enabled` to match the cluster.
 2. Point the Argo CD application at `charts/inkycal` instead of `k8s/`, with those values.
 3. Compare the diff in Argo CD before syncing. The web and Redis pods restart once, for their new
    pod annotations.
