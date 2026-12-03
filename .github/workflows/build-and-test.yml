@@ -23,6 +23,13 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0 # Version is derived from the git tags
+
+    - name: Determine version
+      id: version
+      run: echo "version=$(.github/scripts/version.sh)" >> "$GITHUB_OUTPUT"
+
     - name: Setup dotnet
       uses: actions/setup-dotnet@v6
       with:
@@ -46,7 +53,7 @@ jobs:
       run: dotnet restore InkyCal.sln
 
     - name: Build
-      run: dotnet build InkyCal.sln --configuration Release --no-restore
+      run: dotnet build InkyCal.sln --configuration Release --no-restore -p:Version=${{ steps.version.outputs.version }} -p:SourceRevisionId=${{ github.sha }}
 
     - name: Test
       env: # Or as an environment variable

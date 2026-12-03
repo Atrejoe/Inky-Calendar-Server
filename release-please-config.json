@@ -1,0 +1,26 @@
+{
+	"$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+	"bootstrap-sha": "149f3beb9cde639e234b61fc18a6e594e3d027d6",
+	"include-v-in-tag": true,
+	"include-component-in-tag": false,
+	"packages": {
+		".": {
+			"release-type": "simple",
+			"package-name": "inkycal-server",
+			"changelog-path": "changelog.md",
+			"changelog-sections": [
+				{ "type": "feat", "section": "Features" },
+				{ "type": "fix", "section": "Bug fixes" },
+				{ "type": "perf", "section": "Performance" },
+				{ "type": "revert", "section": "Reverts" },
+				{ "type": "refactor", "section": "Code refactoring", "hidden": true },
+				{ "type": "docs", "section": "Documentation", "hidden": true },
+				{ "type": "build", "section": "Build", "hidden": true },
+				{ "type": "ci", "section": "Continuous integration", "hidden": true },
+				{ "type": "test", "section": "Tests", "hidden": true },
+				{ "type": "style", "section": "Style", "hidden": true },
+				{ "type": "chore", "section": "Miscellaneous", "hidden": true }
+			]
+		}
+	}
+}

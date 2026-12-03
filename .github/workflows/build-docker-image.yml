@@ -16,6 +16,14 @@ jobs:
     name: Build Docker image
     runs-on: ubuntu-latest
     steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0 # Version is derived from the git tags
+
+    - name: Determine version
+      id: version
+      run: echo "version=$(.github/scripts/version.sh)" >> "$GITHUB_OUTPUT"
+
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v4
     
@@ -23,16 +31,19 @@ jobs:
       id: meta
       uses: docker/metadata-action@v6
       with:
-        images: ${{ env.IMAGE_NAME }}
+        images: atreyu/inkycal.server
 
     - name: Build Docker image
       # You may pin to the exact commit or the version.
       uses: docker/build-push-action@v7
       with:
-        # context: .
+        context: .
         sbom: true
         push: false
         tags: atreyu/inkycal.server:latest
+        build-args: |
+          VERSION=${{ steps.version.outputs.version }}
+          REVISION=${{ github.sha }}
 
     - name: Export Docker image for smoke test
       # Reuses the layers of the previous build; exported separately because SBOM attestations can't be exported as a plain image

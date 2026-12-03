@@ -1,0 +1,9 @@
+<Project>
+	<!--
+		Application version. Releases are tagged vX.Y.Z by release-please, which also keeps version.txt up to date.
+		CI builds override it with the version derived from the git tags (.github/scripts/version.sh), e.g. 1.2.4-dev.3.
+	-->
+	<PropertyGroup Condition="'$(Version)' == '' And Exists('$(MSBuildThisFileDirectory)version.txt')">
+		<Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)version.txt').Trim())</Version>
+	</PropertyGroup>
+</Project>

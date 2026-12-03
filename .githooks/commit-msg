@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Rejects commit messages that are not Conventional Commits.
+# Enable once per clone: git config core.hooksPath .githooks
+exec "$(git rev-parse --show-toplevel)/.github/scripts/check-commit-message.sh" --file "$1"
