@@ -1,0 +1,18 @@
+{{- with .Values.web.podDisruptionBudget }}
+{{- if and .enabled (gt (int $.Values.web.replicas) 1) }}
+# Keeps web pods running while nodes are drained: with a single replica it would block draining.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: web
+  labels:
+    {{- include "inkycal.labels" $ | nindent 4 }}
+    app: inkycal
+spec:
+  minAvailable: {{ .minAvailable }}
+  selector:
+    matchLabels:
+      app: inkycal
+      component: web
+{{- end }}
+{{- end }}
