@@ -1,0 +1,52 @@
+name: Helm chart
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'charts/**'
+      - '.github/workflows/helm-chart.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint and validate the Helm chart
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - uses: azure/setup-helm@v4
+
+    - name: Install kubeconform
+      run: |
+        curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz \
+          | tar -xz -C /usr/local/bin kubeconform
+
+    - name: Lint
+      run: |
+        helm lint charts/inkycal
+        for values in charts/inkycal/ci/*.yaml; do
+          helm lint charts/inkycal --values "$values"
+        done
+
+    - name: Render and validate against the Kubernetes schemas
+      run: |
+        set -o pipefail
+        helm template inkycal charts/inkycal --namespace inkycal | kubeconform -strict -summary
+        for values in charts/inkycal/ci/*.yaml; do
+          echo "::group::$values"
+          helm template inkycal charts/inkycal --namespace inkycal --values "$values" | kubeconform -strict -summary
+          echo "::endgroup::"
+        done
+
+    - name: SQL Server without a password must fail
+      run: |
+        if helm template inkycal charts/inkycal --set mssql.enabled=true > /dev/null 2>&1; then
+          echo "Rendering mssql.enabled without saPassword or existingSecret should fail"
+          exit 1
+        fi
