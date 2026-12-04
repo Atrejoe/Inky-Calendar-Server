@@ -28,6 +28,9 @@ To check commit messages locally, enable the commit hook once per clone:
 git config core.hooksPath .githooks
 ```
 
+This also works on Windows: Git for Windows runs the hook with its bundled bash (Git Bash), also when committing from
+Visual Studio, VS Code or GitHub Desktop.
+
 ## Creating a release
 
 The *Release* workflow ([release-please](https://github.com/googleapis/release-please)) keeps a release pull request open
