@@ -2,6 +2,13 @@
 
 Releases are versioned and this changelog is updated automatically from [Conventional Commits](https://www.conventionalcommits.org/), see [Releasing](https://github.com/Atrejoe/Inky-Calendar-Server/blob/develop/RELEASING.md).
 
+## 1.0.0 (2026-12-04)
+
+
+### Features
+
+* upgrade to .NET 11 ([#476](https://github.com/Atrejoe/Inky-Calendar-Server/issues/476)) ([a4f4925](https://github.com/Atrejoe/Inky-Calendar-Server/commit/a4f492521293b79cb86179ea202ae7ffbc97a6c8))
+
 ## [Unversioned] Releases before semantic versioning
 
 ### Features (December 2023)
