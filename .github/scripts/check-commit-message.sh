@@ -5,7 +5,7 @@
 # Usage: check-commit-message.sh "<message>"   or   check-commit-message.sh --file <path>
 set -euo pipefail
 
-if [ "${1:-}" = "--file" ]; then
+if [[ "${1:-}" = "--file" ]]; then
   message=$(cat "$2")
 else
   message=${1:-}
@@ -39,7 +39,7 @@ MSG
   exit 1
 fi
 
-if [ ${#header} -gt 100 ]; then
+if [[ ${#header} -gt 100 ]]; then
   echo "Commit header is ${#header} characters, keep it at most 100: \"$header\"" >&2
   exit 1
 fi

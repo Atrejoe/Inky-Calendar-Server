@@ -7,14 +7,14 @@
 set -euo pipefail
 
 tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
-if [ -z "$tag" ]; then
+if [[ -z "$tag" ]]; then
   echo "0.0.0-dev.$(git rev-list --count HEAD)"
   exit 0
 fi
 
 version=${tag#v}
 count=$(git rev-list --count "$tag"..HEAD)
-if [ "$count" -eq 0 ]; then
+if [[ "$count" -eq 0 ]]; then
   echo "$version"
   exit 0
 fi
