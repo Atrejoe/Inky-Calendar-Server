@@ -315,8 +315,8 @@
       },
       "RESPite": {
         "type": "Transitive",
-        "resolved": "3.4.20",
-        "contentHash": "MRBfXbMStwHGzM2UsbWsmh7mF/WDh4kNonrhOj5HLfkVp+PIstu4MuElusyJLHu5MkOIQj9+u1xWQ5YeJTveHQ=="
+        "resolved": "3.5.0",
+        "contentHash": "HQmC+mk4ZAPUSyHMDQzdS4unUFrTc4QyR8DV7j7AaXlJIWFgSvv9UErzuvKOtchWTRV1eWfrSMLanUk8SyNUaQ=="
       },
       "Sentry": {
         "type": "Transitive",
@@ -353,10 +353,10 @@
       },
       "StackExchange.Redis": {
         "type": "Transitive",
-        "resolved": "3.4.20",
-        "contentHash": "eIPMxCzqw3BMWp1GOOcafs7RPrScSHiCT9b1DIEJ49h9b7tHBw21+rN6gLWdQmJzvR+Wzwx3obmCp3FpgKuUSg==",
+        "resolved": "3.5.0",
+        "contentHash": "PGforovh/NLV4ibZfnNzZpQJc/0il3zgnZGqjhdutpHEobFUvJm5ZnpX8NMyLxFHrNSPIhVmw3qudPdY90fUvQ==",
         "dependencies": {
-          "RESPite": "3.4.20",
+          "RESPite": "3.5.0",
           "System.IO.Hashing": "10.0.13"
         }
       },
@@ -452,7 +452,7 @@
           "Sentry": "[7.1.0, )",
           "SixLabors.ImageSharp": "[4.1.4, )",
           "SixLabors.ImageSharp.Drawing": "[3.1.3, )",
-          "StackExchange.Redis": "[3.4.20, )",
+          "StackExchange.Redis": "[3.5.0, )",
           "System.Threading.RateLimiting": "[11.0.0, )"
         }
       }
