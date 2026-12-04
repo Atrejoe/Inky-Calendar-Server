@@ -2,6 +2,13 @@
 
 Releases are versioned and this changelog is updated automatically from [Conventional Commits](https://www.conventionalcommits.org/), see [Releasing](https://github.com/Atrejoe/Inky-Calendar-Server/blob/develop/RELEASING.md).
 
+## [1.0.1](https://github.com/Atrejoe/Inky-Calendar-Server/compare/v1.0.0...v1.0.1) (2026-12-04)
+
+
+### Bug fixes
+
+* **ai:** use gpt-image-2 for AI calendar images, make the model configurable ([ea8301c](https://github.com/Atrejoe/Inky-Calendar-Server/commit/ea8301c03aeadda8fd466bd9d6ecb1dd54550ea7))
+
 ## 1.0.0 (2026-12-04)
 
 
