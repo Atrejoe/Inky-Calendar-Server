@@ -39,10 +39,15 @@
 	@code {
 	protected override async Task OnAfterRenderAsync(bool firstRender)
 	{
-		//if (firstRender)
-		//{
-		await js.InvokeVoidAsync("addTooltips");
-		//}
+		// After every render: new elements may need their tooltips.
+		try
+		{
+			await js.InvokeVoidAsync("addTooltips");
+		}
+		catch (Microsoft.JSInterop.JSDisconnectedException)
+		{
+			// The browser is gone (closed or reloaded): nothing to add tooltips to.
+		}
 	}
 
 	} 
