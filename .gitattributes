@@ -1,0 +1,4 @@
+# Shell scripts run by bash (also Git Bash on Windows, which runs the git hooks) must keep LF line endings,
+# also when core.autocrlf is enabled
+*.sh       text eol=lf
+.githooks/* text eol=lf

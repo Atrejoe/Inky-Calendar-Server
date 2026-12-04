@@ -45,7 +45,11 @@ COPY ["InkyCal.Data/."         , "InkyCal.Data/."         ]
 RUN dotnet restore "InkyCal.Server/InkyCal.Server.csproj"
 COPY . .
 WORKDIR "/src/InkyCal.Server"
-RUN dotnet publish "InkyCal.Server.csproj" -c Release -o /app/publish --no-self-contained -r linux-musl-x64
+# Version of the application, CI passes it (see .github/scripts/version.sh), derived from the vX.Y.Z git tags
+ARG VERSION=0.0.0-local
+ARG REVISION=
+RUN dotnet publish "InkyCal.Server.csproj" -c Release -o /app/publish --no-self-contained -r linux-musl-x64 \
+	-p:Version="$VERSION" -p:SourceRevisionId="$REVISION"
 
 FROM base AS final
 COPY --from=build /app/publish .

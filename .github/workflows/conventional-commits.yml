@@ -1,0 +1,55 @@
+name: Conventional commits
+
+# Versions and the changelog are derived from commit messages (see release-please.yml),
+# so commits on develop and pull request titles (squash merge commit messages) must be Conventional Commits.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [develop]
+
+jobs:
+  pull-request-title:
+    permissions:
+      contents: read
+    if: ${{ github.event_name == 'pull_request' }}
+    name: Pull request title
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Check pull request title
+      env:
+        TITLE: ${{ github.event.pull_request.title }}
+      run: .github/scripts/check-commit-message.sh "$TITLE"
+
+  commits:
+    permissions:
+      contents: read
+    if: ${{ github.event_name == 'push' }}
+    name: Pushed commits
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Check commit messages
+      env:
+        BEFORE: ${{ github.event.before }}
+        AFTER: ${{ github.event.after }}
+      run: |
+        # New branch or force push: only the pushed head can be checked reliably
+        if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+          range="$BEFORE..$AFTER"
+        else
+          range="$AFTER -1"
+        fi
+        failed=0
+        for sha in $(git rev-list --no-merges $range); do
+          if ! .github/scripts/check-commit-message.sh "$(git log -1 --format=%B "$sha")"; then
+            echo "::error title=Not a Conventional Commit::$(git log -1 --format='%h %s' "$sha")"
+            failed=1
+          fi
+        done
+        exit $failed
