@@ -156,7 +156,7 @@ namespace InkyCal.Utils.Calendar
 				{
 					var profile = await GoogleOAuth.GetProfile(token.AccessToken);
 
-					await foreach (var calender in ListGoogleCalendars(token.AccessToken))
+					await foreach (var calender in ListGoogleCalendars(token.AccessToken, cancellationToken))
 						yield return (token.Id, profile, calender);
 				}
 		}
@@ -165,8 +165,9 @@ namespace InkyCal.Utils.Calendar
 		/// 
 		/// </summary>
 		/// <param name="accessToken"></param>
+		/// <param name="cancellationToken"></param>
 		/// <returns></returns>
-		public static async IAsyncEnumerable<CalendarListEntry> ListGoogleCalendars(string accessToken)
+		public static async IAsyncEnumerable<CalendarListEntry> ListGoogleCalendars(string accessToken, [EnumeratorCancellation] CancellationToken cancellationToken = default)
 		{
 			var request = CalendarService.Value.CalendarList.List();
 			request.OauthToken = accessToken;
@@ -174,7 +175,7 @@ namespace InkyCal.Utils.Calendar
 			request.ShowDeleted = false;
 
 			// List calendars.
-			var calendars = await request.ExecuteAsync();
+			var calendars = await request.ExecuteAsync(cancellationToken);
 			if (calendars.Items != null && calendars.Items.Count > 0)
 				foreach (var calendar in calendars.Items)
 					yield return calendar;
