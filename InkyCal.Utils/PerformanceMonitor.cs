@@ -193,9 +193,7 @@ namespace InkyCal.Utils
 				}
 			}
 
-			var reportUser = IdentifyUser(user);
-			if (reportUser != null)
-				report.Event.User = reportUser;
+			IdentifyUser(report, user);
 
 			Console.Error.WriteLine($"Extended report");
 		}
@@ -222,20 +220,22 @@ namespace InkyCal.Utils
 		}
 
 		/// <summary>
-		/// The user to report: <paramref name="user"/> when known, otherwise the authenticated user (this is a gamble).
+		/// Sets the user of the report: <paramref name="user"/> when known, otherwise the authenticated user (this is a gamble).
 		/// </summary>
-		private static Bugsnag.Payload.User IdentifyUser(Models.User user)
+		private static void IdentifyUser(Report report, Models.User user)
 		{
 			if (user is not null)
-				return new Bugsnag.Payload.User
+			{
+				report.Event.User = new Bugsnag.Payload.User
 				{
 					Id = $"{user.Id}"
 				};
+				return;
+			}
 
 			var identity = System.Threading.Thread.CurrentPrincipal?.Identity;
-			return identity is null
-				? null
-				: new Bugsnag.Payload.User
+			if (identity is not null)
+				report.Event.User = new Bugsnag.Payload.User
 				{
 					Name = identity.Name
 				};
