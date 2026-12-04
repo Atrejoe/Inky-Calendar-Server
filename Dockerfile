@@ -7,14 +7,14 @@ WORKDIR /app
 # - Upgrade the packages of the base image
 # - Add a non-root user to run the application
 # - ghostscript: required for the PDF renderer
-# - tzdata: required for time zone information, https://github.com/dotnet/dotnet-docker/issues/1366#issuecomment-601888662
 # - icu-libs: addresses a globalization issue in the database, https://github.com/dotnet/SqlClient/issues/220#issue-498595465
+# - tzdata: required for time zone information, https://github.com/dotnet/dotnet-docker/issues/1366#issuecomment-601888662
 RUN apk --no-cache upgrade \
 	&& adduser -D $USER \
 	&& mkdir -p /etc/sudoers.d \
 	&& echo "$USER ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/$USER \
 	&& chmod 0440 /etc/sudoers.d/$USER \
-	&& apk --no-cache add ghostscript tzdata icu-libs
+	&& apk --no-cache add ghostscript icu-libs tzdata
 
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false 
 

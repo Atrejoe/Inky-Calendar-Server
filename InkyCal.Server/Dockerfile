@@ -26,9 +26,9 @@ WORKDIR /app
 COPY --from=publish /app/publish .
 
 # - ghostscript: required for the PDF renderer
-# - tzdata: required for time zone information, https://github.com/dotnet/dotnet-docker/issues/1366#issuecomment-601888662
 # - icu-libs: addresses a globalization issue in the database, https://github.com/dotnet/SqlClient/issues/220#issue-498595465
-RUN apk --no-cache add ghostscript tzdata icu-libs
+# - tzdata: required for time zone information, https://github.com/dotnet/dotnet-docker/issues/1366#issuecomment-601888662
+RUN apk --no-cache add ghostscript icu-libs tzdata
 #ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false 
 
 # Run as the non-root user the .NET images provide
