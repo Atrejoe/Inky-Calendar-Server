@@ -9,7 +9,7 @@ namespace InkyCal.Server.Pages
 	/// </summary>
 	[Route("google")]
 	[ApiController]
-	public class GoogleController : Controller
+	public class GoogleController : ControllerBase
 	{
 		/// <summary>
 		/// 

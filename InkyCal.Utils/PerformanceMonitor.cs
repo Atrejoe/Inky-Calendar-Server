@@ -178,23 +178,7 @@ namespace InkyCal.Utils
 			{
 				try
 				{
-					var value = p.GetValue(report.OriginalException);
-					object serialiazableValue;
-					if (value is null)
-						serialiazableValue = "null";
-					else if (value is IDictionary d)
-					{
-						var sd = new Dictionary<string, string>();
-						var e = d.GetEnumerator();
-						while (e.MoveNext())
-							sd[e.Key.ToString()] = e.Value?.ToString() ?? "null";
-
-						serialiazableValue = sd;
-					}
-					else
-						serialiazableValue = value.ToString();
-
-					report.Event.Metadata.AddToPayload(p.Name, serialiazableValue);
+					report.Event.Metadata.AddToPayload(p.Name, ToSerializableValue(p.GetValue(report.OriginalException)));
 				}
 				catch (System.Exception pv)
 				{
@@ -209,25 +193,52 @@ namespace InkyCal.Utils
 				}
 			}
 
-			if (!(user is null))
-				report.Event.User = new Bugsnag.Payload.User
+			var reportUser = IdentifyUser(user);
+			if (reportUser != null)
+				report.Event.User = reportUser;
+
+			Console.Error.WriteLine($"Extended report");
+		}
+
+		/// <summary>
+		/// Converts an exception property value to a value that can be added to the report.
+		/// </summary>
+		private static object ToSerializableValue(object value)
+		{
+			if (value is null)
+				return "null";
+
+			if (value is IDictionary d)
+			{
+				var sd = new Dictionary<string, string>();
+				var e = d.GetEnumerator();
+				while (e.MoveNext())
+					sd[e.Key.ToString()] = e.Value?.ToString() ?? "null";
+
+				return sd;
+			}
+
+			return value.ToString();
+		}
+
+		/// <summary>
+		/// The user to report: <paramref name="user"/> when known, otherwise the authenticated user (this is a gamble).
+		/// </summary>
+		private static Bugsnag.Payload.User IdentifyUser(Models.User user)
+		{
+			if (user is not null)
+				return new Bugsnag.Payload.User
 				{
 					Id = $"{user.Id}"
 				};
-			else
-			{
-				//Identify authenticated user (this is a gamble)
-				var identity = System.Threading.Thread.CurrentPrincipal?.Identity;
-				if (identity != null)
-				{
-					report.Event.User = new Bugsnag.Payload.User
-					{
-						Name = identity.Name
-					};
-				}
-			}
 
-			Console.Error.WriteLine($"Extended report");
+			var identity = System.Threading.Thread.CurrentPrincipal?.Identity;
+			return identity is null
+				? null
+				: new Bugsnag.Payload.User
+				{
+					Name = identity.Name
+				};
 		}
 	}
 }

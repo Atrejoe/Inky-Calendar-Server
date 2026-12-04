@@ -15,7 +15,7 @@ a, .btn-link {
 	border-color: #1861ac;
 }
 
-app {
+.app {
 	position: relative;
 	display: flex;
 	flex-direction: column;
@@ -48,6 +48,7 @@ app {
 		}
 
 .sidebar {
+	background-color: rgb(5, 39, 103);
 	background-image: linear-gradient(180deg, rgb(5, 39, 103) 0%, #3a0647 70%);
 }
 
@@ -89,12 +90,12 @@ app {
 		}
 
 			.sidebar .nav-item a.active {
-				background-color: rgba(255,255,255,0.25);
+				background-color: #445d8d; /* rgba(255,255,255,0.25) on the top of the sidebar */
 				color: white;
 			}
 
 			.sidebar .nav-item a:hover {
-				background-color: rgba(255,255,255,0.1);
+				background-color: #1e3d76; /* rgba(255,255,255,0.1) on the top of the sidebar */
 				color: white;
 			}
 
@@ -152,7 +153,7 @@ app {
 }
 
 @media (min-width: 768px) {
-	app {
+	.app {
 		flex-direction: row;
 	}
 
@@ -204,7 +205,7 @@ span.panel {
 
 	span.panel .overlay {
 		visibility: hidden;
-		transition: .5s ease;
+		transition: visibility .5s ease;
 		position: absolute;
 		top: 50%;
 		left: 50%;
@@ -220,10 +221,7 @@ span.panel {
 		}
 
 	span.panel img {
-		transition: .5s ease;
-	}
-
-	span.panel.loading {
+		transition: opacity .5s ease;
 	}
 
 		span.panel.loading img {
@@ -238,4 +236,10 @@ span.panel {
 			span.panel.loading .overlay i {
 				animation: anim-rotate 2s infinite linear;
 			}
+
+@media (prefers-reduced-motion: reduce) {
+	span.panel.loading .overlay i {
+		animation: none;
+	}
+}
 

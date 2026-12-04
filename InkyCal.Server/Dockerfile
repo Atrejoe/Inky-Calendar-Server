@@ -25,18 +25,13 @@ FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 
-# Required for Pdf renderer
-RUN apk add ghostscript
-
-# Required for Time zone information
-# https://github.com/dotnet/dotnet-docker/issues/1366#issuecomment-601888662
-RUN apk add tzdata
-
-# Addresses some globalization issue in the database
-# Don't have a clue about the repercussions
-# https://github.com/dotnet/SqlClient/issues/220#issue-498595465
-RUN apk add icu-libs
-RUN apk cache clean
+# - ghostscript: required for the PDF renderer
+# - tzdata: required for time zone information, https://github.com/dotnet/dotnet-docker/issues/1366#issuecomment-601888662
+# - icu-libs: addresses a globalization issue in the database, https://github.com/dotnet/SqlClient/issues/220#issue-498595465
+RUN apk --no-cache add ghostscript tzdata icu-libs
 #ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false 
+
+# Run as the non-root user the .NET images provide
+USER $APP_UID
 
 ENTRYPOINT ["dotnet", "InkyCal.Server.dll"]

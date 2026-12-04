@@ -44,7 +44,7 @@ namespace InkyCal.Server.Pages
 				.ToArray();
 
 			if (string.IsNullOrEmpty(NewsPaperId) && NewsPapers.Length != 0)
-				NewsPaperId = NewsPapers.FirstOrDefault().First().PaperId;
+				NewsPaperId = NewsPapers.First().First().PaperId;
 
 		}
 	}
