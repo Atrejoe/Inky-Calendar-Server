@@ -400,7 +400,7 @@ namespace InkyCal.Server
 		/// </summary>
 		private static async Task WriteHealthResponse(HttpContext context, HealthReport health)
 		{
-			await context.Response.WriteAsync($"[{health.Status}] - {HealthStatusMessage(health.Status)}");
+			await context.Response.WriteAsync($"[{health.Status}] - {HealthStatusMessage(health.Status)}", context.RequestAborted);
 
 			// Authenticated users see more details
 			if (!(context.User?.Identity?.IsAuthenticated).GetValueOrDefault())
@@ -408,12 +408,12 @@ namespace InkyCal.Server
 
 			foreach (var check in health.Entries)
 			{
-				await context.Response.WriteAsync(FormatHealthCheck(check.Key, check.Value));
+				await context.Response.WriteAsync(FormatHealthCheck(check.Key, check.Value), context.RequestAborted);
 
 				// Show additional data for cache health check
 				if (check.Key.Equals("Cache", StringComparison.OrdinalIgnoreCase))
 					foreach (var data in check.Value.Data)
-						await context.Response.WriteAsync($"\n   • {data.Key}: {data.Value}");
+						await context.Response.WriteAsync($"\n   • {data.Key}: {data.Value}", context.RequestAborted);
 			}
 		}
 
