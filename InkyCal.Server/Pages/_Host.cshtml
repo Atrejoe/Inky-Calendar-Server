@@ -49,11 +49,20 @@
 		<a href="" class="dismiss">🗙</a>
 	</div>
 
-	<script src="_framework/blazor.server.js"></script>
+	<script src="_framework/blazor.server.js" autostart="false"></script>
 	<script>
 		Blazor.defaultReconnectionHandler._reconnectCallback = function (d) {
 			document.location.reload();
 		}
+		// Straight to a WebSocket, without a separate negotiate request first. With several
+		// replicas behind cloudflared the negotiate request and the WebSocket could reach different
+		// pods (the Service only sees cloudflared's address), and the circuit would fail to connect.
+		// One WebSocket stays on one pod for its whole life. 1 = HttpTransportType.WebSockets.
+		Blazor.start({
+			configureSignalR: function (builder) {
+				builder.withUrl("_blazor", { skipNegotiation: true, transport: 1 });
+			}
+		});
 	</script>
 </body>
 </html>

@@ -25,6 +25,24 @@ helm upgrade --install inkycal charts/inkycal --namespace inkycal --create-names
   `cache.redis.external.existingSecret` (key `redis-connection-string`) when it holds a password.
   The chart then deploys no Redis and connects to that one.
 
+## Restarts and Blazor connections
+
+The web app is Blazor Server: each open browser tab holds a WebSocket to one pod, with its state
+(the circuit) in that pod's memory. A pod that stops ends its circuits; the browser then reloads.
+
+- **One WebSocket, no negotiate request.** The app connects straight with a WebSocket, so there is
+  no earlier request that could reach another pod. Behind cloudflared the Service sees cloudflared's
+  address, not the visitor's, so `ClientIP` affinity can't keep a visitor's requests together.
+- **Probes on `/health/live`** (the app responds; no database or Redis checks), so a new pod only
+  gets traffic when it's up, and an outage of the database doesn't restart pods.
+- **Rolling updates start a new pod before stopping an old one** (`web.rollingUpdate`), and a
+  stopping pod keeps serving for `web.preStopSleepSeconds` while traffic moves away.
+- **A PodDisruptionBudget** keeps one pod running while nodes are drained (with two or more
+  replicas).
+
+Keel's forced updates still restart the pods for every new image, and the tabs on a stopping pod
+reload. Fewer of those: a less frequent `keel.sh/pollSchedule`, or approvals.
+
 ## Settings and secrets
 
 Non-sensitive settings are values under `config`, rendered into the `inkycal-config` ConfigMap
