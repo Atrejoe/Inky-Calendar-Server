@@ -55,7 +55,7 @@ The version is the assembly (informational) version of the application, which Se
 
 The *CI* workflow builds the image once per commit and passes it as an artifact to the smoke test and the publish job,
 so the published image is exactly the image that was tested.
-Only images of `develop` and of releases that passed the tests and the smoke test are published, to:
+Only images that passed the tests and the smoke test are published, to:
 
 * Docker Hub: `atreyu/inkycal.server`
 * GitHub Container Registry: `ghcr.io/atrejoe/inkycal.server`
@@ -67,5 +67,8 @@ Only images of `develop` and of releases that passed the tests and the smoke tes
 | `X.Y.Z`            | Release X.Y.Z                                           |
 | `X.Y`              | Latest patch release of X.Y                             |
 | `X`                | Latest release of major version X (no breaking changes) |
+| `<branch>`         | Latest build of another branch, `/` replaced by `-` (e.g. `feature-redis`); never `latest` or a version |
+
+Branches of Dependabot are not published: their workflow runs get no access to the registry secrets.
 
 `develop` is also rebuilt nightly, to pick up updates of the base image.

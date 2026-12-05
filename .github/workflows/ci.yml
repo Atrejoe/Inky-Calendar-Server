@@ -7,7 +7,8 @@ name: CI
 # - publishes that image to Docker Hub and the GitHub Container Registry, only when tests and smoke test passed:
 #   - develop: latest and X.Y.(Z+1)-dev.N
 #   - releases (vX.Y.Z tags, created by release-please or pushed): X.Y.Z, X.Y and X
-#   Other branches are built and smoke tested, not published.
+#   - other branches: the branch name (feature/redis -> feature-redis), never latest or a version
+#     (except Dependabot branches: their runs get no secrets, so they cannot publish)
 on:
   push:
     branches: ['**']
@@ -111,6 +112,8 @@ jobs:
       # Release tag: created by release-please in this run, or the pushed tag
       RELEASE_TAG: ${{ needs.release.outputs.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
       IS_DEVELOP: ${{ github.ref == 'refs/heads/develop' }}
+      # Other branches are published under their branch name only
+      IS_OTHER_BRANCH: ${{ github.ref_type == 'branch' && github.ref != 'refs/heads/develop' && !startsWith(github.ref_name, 'dependabot/') }}
     steps:
     - uses: actions/checkout@v7
       with:
@@ -131,9 +134,10 @@ jobs:
           atreyu/inkycal.server
           ghcr.io/atrejoe/inkycal.server
         flavor: latest=false
-        # Only develop and releases are published, other builds get no tags
+        # Builds without tags are not published
         tags: |
           type=raw,value=latest,enable=${{ env.IS_DEVELOP }}
+          type=ref,event=branch,enable=${{ env.IS_OTHER_BRANCH }}
           type=raw,value=${{ steps.version.outputs.version }},enable=${{ env.IS_DEVELOP == 'true' && env.RELEASE_TAG == '' }}
           type=semver,pattern={{version}},value=${{ env.RELEASE_TAG }},enable=${{ env.RELEASE_TAG != '' }}
           type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE_TAG }},enable=${{ env.RELEASE_TAG != '' }}
@@ -199,7 +203,7 @@ jobs:
   publish:
     name: Publish Docker image
     needs: [test, docker-build, smoke-test]
-    # Only images that passed the tests and the smoke test, and only develop and releases (which have tags)
+    # Only images that passed the tests and the smoke test, and that have tags
     if: ${{ !cancelled() && needs.test.result == 'success' && needs.smoke-test.result == 'success' && needs.docker-build.outputs.tags != '' }}
     runs-on: ubuntu-latest
     permissions:
