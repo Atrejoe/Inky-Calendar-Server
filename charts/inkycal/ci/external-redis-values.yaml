@@ -1,0 +1,8 @@
+# Redis elsewhere, its connection string from a Secret: the chart deploys no Redis.
+cache:
+  type: Redis
+  redis:
+    external:
+      existingSecret: inkycal-secrets
+redisInsight:
+  enabled: true
