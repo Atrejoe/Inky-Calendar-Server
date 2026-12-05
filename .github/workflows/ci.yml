@@ -13,7 +13,7 @@ on:
   push:
     branches: ['**']
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
-  # Nightly build of develop, to pick up updates of the base image
+  # Nightly rebuild of develop, to pick up updates of the base image. Gets the same tags as the build of that commit.
   schedule:
     - cron: '0 0 * * *'
   workflow_dispatch:
@@ -109,8 +109,6 @@ jobs:
     outputs:
       tags: ${{ steps.meta.outputs.tags }}
     env:
-      # Release tag: created by release-please in this run, or the pushed tag
-      RELEASE_TAG: ${{ needs.release.outputs.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
       IS_DEVELOP: ${{ github.ref == 'refs/heads/develop' }}
       # Other branches are published under their branch name only
       IS_OTHER_BRANCH: ${{ github.ref_type == 'branch' && github.ref != 'refs/heads/develop' && !startsWith(github.ref_name, 'dependabot/') }}
@@ -122,6 +120,20 @@ jobs:
     - name: Determine version
       id: version
       run: echo "version=$(.github/scripts/version.sh)" >> "$GITHUB_OUTPUT"
+
+    # Release tag: created by release-please in this run, the pushed tag, or (nightly) develop is still at a release,
+    # so a rebuild gets the same tags as the original build
+    - name: Determine release
+      env:
+        CREATED_TAG: ${{ needs.release.outputs.tag_name }}
+        PUSHED_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        VERSION: ${{ steps.version.outputs.version }}
+      run: |
+        release_tag=${CREATED_TAG:-$PUSHED_TAG}
+        if [[ -z "$release_tag" && "$IS_DEVELOP" == 'true' && "$VERSION" != *-* ]]; then
+          release_tag="v$VERSION"
+        fi
+        echo "RELEASE_TAG=$release_tag" >> "$GITHUB_ENV"
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

@@ -71,4 +71,5 @@ Only images that passed the tests and the smoke test are published, to:
 
 Branches of Dependabot are not published: their workflow runs get no access to the registry secrets.
 
-`develop` is also rebuilt nightly, to pick up updates of the base image.
+`develop` is also rebuilt nightly, to pick up updates of the base image. The rebuild gets the same tags as the build of
+that commit (`latest` plus its version tags), replacing them.
