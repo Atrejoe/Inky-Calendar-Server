@@ -137,6 +137,7 @@ namespace InkyCal.Data
 							.Include(x => (x as CalendarPanel).SubscribedGoogleCalenders)
 							.Include(x => (x as PanelOfPanels).Panels)
 							.Where(x => x.Owner.Id.Equals(user.Id))
+							.AsSplitQuery() // Avoid a cartesian explosion of the included collections
 							.AsNoTracking();
 
 			return await queryable.ToArrayAsync();
@@ -295,21 +296,24 @@ namespace InkyCal.Data
 			if (typeof(TPanel).IsAssignableFrom(typeof(CalendarPanel)))
 			{
 				x = x.Include(x => (x as CalendarPanel).CalenderUrls)
-						.Include(x => (x as CalendarPanel).SubscribedGoogleCalenders).AsNoTracking();
+						.Include(x => (x as CalendarPanel).SubscribedGoogleCalenders)
+						.AsSplitQuery() // Avoid a cartesian explosion of the included collections
+						.AsNoTracking();
 			}
 
 			if (typeof(TPanel).IsAssignableFrom(typeof(PanelOfPanels)))
 			{
 				x = x.Include(x => (x as PanelOfPanels).Panels)
-					.ThenInclude(x => x.Panel)
-						.ThenInclude(x => x.Owner).AsNoTracking();
+					.ThenInclude(x => x.Panel.Owner).AsNoTracking();
 
 				x = x
 						.Include(x => (x as PanelOfPanels).Panels)
 							.ThenInclude(x => (x.Panel as CalendarPanel).CalenderUrls).AsNoTracking()
 						.Include(x => (x as PanelOfPanels).Panels)
 							.ThenInclude(x => (x.Panel as CalendarPanel).SubscribedGoogleCalenders)
-								.ThenInclude(x => x.AccessToken).AsNoTracking();
+								.ThenInclude(x => x.AccessToken)
+						.AsSplitQuery() // Avoid a cartesian explosion of the included collections
+						.AsNoTracking();
 			}
 
 			return x;

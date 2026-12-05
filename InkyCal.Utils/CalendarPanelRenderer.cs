@@ -254,142 +254,159 @@ namespace InkyCal.Utils
 
 				using (MiniProfiler.Current.Step("Drawing events"))
 				{
-					events.ToHashSet()
-						.GroupBy(x => x.Date)
-						.OrderBy(x => x.Key)
-						.ToList()
-						.ForEach(x =>
-						{
-							if (y > height || !x.Any())
-								return;
+					var drawer = new EventListDrawer(canvas, width, height, font, textOptions_Date, new ListColors(primaryColor, supportColor, errorColor, backgroundColor), log)
+					{
+						Y = y
+					};
 
-							var dayWritten = false;
-
-							//Write the day part only once for all events within a day
-							var day = x.Key.Year == DateTime.Now.Year
-									? @$"{x.Key:ddd dd MMM} "
-									: @$"{x.Key:ddd dd MMM `yy} ";
-
-							//var indentSize = day.Length;
-
-							int indent = (int)TextMeasurer.MeasureBounds(day, textOptions_Date).Width
-									   + 5; //Padding of 5 pixels
-
-							var textOptions = new RichTextOptions(textOptions_Date) { WrappingLength = width - indent };
-
-							//var textMeasureOptions = options.ToRendererOptions(font);
-
-							using (MiniProfiler.Current.Step($"Drawing {x.Count():n0} events for {x.Key:d}"))
-
-								//Then write each event, wrap the summary
-								x.OrderBy(x => x.Start)
-								.ThenBy(x => x.End)
-								.ThenBy(x => x.Summary)
-								.ToList()
-								.ForEach(item =>
-								{
-									//When summary is very long, cut if off
-									var line = DescribeEvent(item).Limit(500, " ...");
-
-									//Gain some metadata for logging purposes
-									//var metaData = item.SerializeToDictionary();
-									//metaData["DescribedEvent"] = line;
-									//metaData["DescribedDay"] = day;
-									//metaData["y"] = $"{y}";
-
-									//PerformanceMonitor.Trace("Processing event", metaData);
-
-									try
-									{
-										var textHeight = (int)TextMeasurer.MeasureBounds(line, textOptions).Height;// - 4 + font.FontMetrics.VerticalMetrics.LineHeight / 200;
-
-										if (textHeight + y > height)
-											return;
-
-										if (!dayWritten)
-										{
-											canvas.DrawText(
-												textOptions: new RichTextOptions(textOptions_Date) { Origin = new PointF(0, y) },
-												text: day.ToSafeChars(font),
-												color: primaryColor);
-
-											dayWritten = true;
-										}
-
-										if (textHeight + y > height)
-											return;
-
-										var dateOptions = new RichTextOptions(textOptions_Date) { Origin = new PointF(indent, y), WrappingLength = width - indent };
-										canvas.DrawText(
-												textOptions: dateOptions,
-												text: line.Trim().ToSafeChars(font),
-												color: primaryColor
-												);
-
-										y += textHeight;
-
-										//Hilight special segments
-										if (item.IsAllDay
-											|| (item.IsNow() && backgroundColor != supportColor) //Only highlight now when the highlight color is distinct from 'all day'
-											)
-										{
-											//Fill the boundary of the time indication
-											var period = DescribePeriod(item);
-											var periodBounds = TextMeasurer.MeasureBounds(period, dateOptions);
-
-											var rectangle = new Rectangle(
-												new Point((int)periodBounds.X - 1, (int)periodBounds.Y - 1),
-												new(
-													width: (int)periodBounds.Width + 2,
-													height: (int)periodBounds.Height + 3
-												));
-
-											canvas.Fill(item.IsAllDay ? primaryColor : supportColor, rectangle)
-
-												// Write the time indication again, but in the background color (this is part of line (== DescribeEvent))
-												.DrawText(
-													textOptions: dateOptions,
-													text: period.ToSafeChars(font),
-													color: backgroundColor
-													);
-
-											// The wrapper around 
-											//y += 2;
-										}
-									}
-									catch (Exception ex)
-									{
-										ex.Data["DescribedEvent_Length"] = line?.Length;
-										ex.Data["DescribedEvent"] = line;
-										ex.Data["DescribedDay"] = day;
-										ex.Data["y"] = y;
-										log(ex, true, "Error message is shown, but display is not aborted");
-
-										try
-										{
-											var error = $"Error: ({ex.GetType().Name}) {(ex.InnerException == null ? ex.Message : ex.InnerException.Message)}".Limit(150);
-											canvas.DrawText(error.ToSafeChars(font), font, errorColor, new PointF(indent, y));
-											y += (int)TextMeasurer.MeasureBounds(error, textOptions).Height - 4 + font.FontMetrics.VerticalMetrics.LineHeight / 200;
-										}
-										catch (Exception errorDisplayException)
-										{
-											log(errorDisplayException, false, "Error message is not shown");
-										}
-									}
-								});
-
-							if (dayWritten // Indicated anyhting happened in the day
-							&& (y + 3 + 2 + TextMeasurer.MeasureBounds("A", textOptions).Height) < height) // When a date would fit on the new line
-							{
-								y += 3;
-								canvas.DrawLine(supportColor, 2, new PointF(2, y), new PointF(width - 2, y));
-								y += 2;
-							}
-						});
+					foreach (var day in events.ToHashSet().GroupBy(x => x.Date).OrderBy(x => x.Key))
+						drawer.DrawDay(day);
 				}
-
 			});
 			return result;
+		}
+
+		/// <summary>
+		/// Colors used for drawing the list of events.
+		/// </summary>
+		private sealed record ListColors(Color Primary, Color Support, Color Error, Color Background);
+
+		/// <summary>
+		/// The day label and the layout of the events of a day.
+		/// </summary>
+		private sealed record DayLayout(string Label, int Indent, RichTextOptions TextOptions);
+
+		/// <summary>
+		/// Draws the list of events day by day, keeping track of the vertical position (<see cref="Y"/>).
+		/// </summary>
+		private sealed class EventListDrawer(IImageProcessingContext canvas, int width, int height, Font font, RichTextOptions dateTextOptions, ListColors colors, IPanelRenderer.Log log)
+		{
+			private bool _dayWritten;
+
+			/// <summary>
+			/// The vertical position to draw at.
+			/// </summary>
+			public int Y { get; set; }
+
+			/// <summary>
+			/// Draws the events of a day: the day is written once, followed by each event (wrapping the summary) and a separator line.
+			/// </summary>
+			public void DrawDay(IGrouping<DateTime, Event> events)
+			{
+				if (Y > height || !events.Any())
+					return;
+
+				//Write the day part only once for all events within a day
+				var label = events.Key.Year == DateTime.Now.Year
+						? @$"{events.Key:ddd dd MMM} "
+						: @$"{events.Key:ddd dd MMM `yy} ";
+
+				var indent = (int)TextMeasurer.MeasureBounds(label, dateTextOptions).Width
+						   + 5; //Padding of 5 pixels
+
+				var day = new DayLayout(label, indent, new RichTextOptions(dateTextOptions) { WrappingLength = width - indent });
+
+				_dayWritten = false;
+				using (MiniProfiler.Current.Step($"Drawing {events.Count():n0} events for {events.Key:d}"))
+					foreach (var item in events.OrderBy(x => x.Start).ThenBy(x => x.End).ThenBy(x => x.Summary))
+						DrawEvent(item, day);
+
+				if (_dayWritten // Indicates anything happened in the day
+				&& (Y + 3 + 2 + TextMeasurer.MeasureBounds("A", day.TextOptions).Height) < height) // When a date would fit on the new line
+				{
+					Y += 3;
+					canvas.DrawLine(colors.Support, 2, new PointF(2, Y), new PointF(width - 2, Y));
+					Y += 2;
+				}
+			}
+
+			[SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Intentional catch-all, the error is shown instead of the event")]
+			private void DrawEvent(Event item, DayLayout day)
+			{
+				//When summary is very long, cut if off
+				var line = DescribeEvent(item).Limit(500, " ...");
+
+				try
+				{
+					var textHeight = (int)TextMeasurer.MeasureBounds(line, day.TextOptions).Height;
+
+					if (textHeight + Y > height)
+						return;
+
+					if (!_dayWritten)
+					{
+						canvas.DrawText(
+							textOptions: new RichTextOptions(dateTextOptions) { Origin = new PointF(0, Y) },
+							text: day.Label.ToSafeChars(font),
+							color: colors.Primary);
+
+						_dayWritten = true;
+					}
+
+					var eventOptions = new RichTextOptions(dateTextOptions) { Origin = new PointF(day.Indent, Y), WrappingLength = width - day.Indent };
+					canvas.DrawText(
+							textOptions: eventOptions,
+							text: line.Trim().ToSafeChars(font),
+							color: colors.Primary
+							);
+
+					Y += textHeight;
+
+					//Highlight special segments, only highlight now when the highlight color is distinct from 'all day'
+					if (item.IsAllDay || (item.IsNow() && colors.Background != colors.Support))
+						HighlightPeriod(item, eventOptions);
+				}
+				catch (Exception ex)
+				{
+					ex.Data["DescribedEvent_Length"] = line?.Length;
+					ex.Data["DescribedEvent"] = line;
+					ex.Data["DescribedDay"] = day.Label;
+					ex.Data["y"] = Y;
+					log(ex, true, "Error message is shown, but display is not aborted");
+
+					DrawError(ex, day);
+				}
+			}
+
+			/// <summary>
+			/// Fills the boundary of the time indication and writes it again in the background color.
+			/// </summary>
+			private void HighlightPeriod(Event item, RichTextOptions eventOptions)
+			{
+				var period = DescribePeriod(item);
+				var periodBounds = TextMeasurer.MeasureBounds(period, eventOptions);
+
+				var rectangle = new Rectangle(
+					new Point((int)periodBounds.X - 1, (int)periodBounds.Y - 1),
+					new(
+						width: (int)periodBounds.Width + 2,
+						height: (int)periodBounds.Height + 3
+					));
+
+				canvas.Fill(item.IsAllDay ? colors.Primary : colors.Support, rectangle)
+
+					// Write the time indication again, but in the background color (this is part of line (== DescribeEvent))
+					.DrawText(
+						textOptions: eventOptions,
+						text: period.ToSafeChars(font),
+						color: colors.Background
+						);
+			}
+
+			[SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Failing to show the error must not abort the display")]
+			private void DrawError(Exception ex, DayLayout day)
+			{
+				try
+				{
+					var error = $"Error: ({ex.GetType().Name}) {(ex.InnerException == null ? ex.Message : ex.InnerException.Message)}".Limit(150);
+					canvas.DrawText(error.ToSafeChars(font), font, colors.Error, new PointF(day.Indent, Y));
+					Y += (int)TextMeasurer.MeasureBounds(error, day.TextOptions).Height - 4 + font.FontMetrics.VerticalMetrics.LineHeight / 200;
+				}
+				catch (Exception errorDisplayException)
+				{
+					log(errorDisplayException, false, "Error message is not shown");
+				}
+			}
 		}
 
 

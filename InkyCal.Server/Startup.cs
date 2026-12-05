@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Text.Json.Serialization;
 using Bugsnag.AspNet.Core;
 using InkyCal.Data;
@@ -389,54 +390,54 @@ namespace InkyCal.Server
 						},
 					// In time an improved dashboard could be added instead:
 					// https://github.com/Xabaril/AspNetCore.Diagnostics.HealthChecks#HealthCheckUI
-					ResponseWriter = async (context, health) =>
-					{
-						await context.Response.WriteAsync($"[{health.Status}] - ");
-						switch (health.Status)
-						{
-							case HealthStatus.Unhealthy:
-								await context.Response.WriteAsync("I don't feel too well, please restart me.");
-								break;
-							case HealthStatus.Degraded:
-								await context.Response.WriteAsync("I don't feel too well, but it's not my fault. Do not restart me.");
-								break;
-							case HealthStatus.Healthy:
-								await context.Response.WriteAsync("I'm super, thanks for asking!");
-								break;
-						}
-
-						// Authenticated users see more details
-						if (context.User != null && (context.User.Identity?.IsAuthenticated).GetValueOrDefault())
-						{
-							foreach (var check in health.Entries)
-							{
-								//Show duration of check, name/key and status
-								await context.Response.WriteAsync($"\n - [{check.Value.Duration:c}] \"{check.Key}\" : {check.Value.Status} {(
-									//Show description
-									string.IsNullOrWhiteSpace(check.Value.Description) || string.Equals(check.Value.Description, check.Value.ToString())
-										? ""
-										: $"- {check.Value.Description} "
-										)}{(
-									//Show tags
-									check.Value.Tags.Any()
-										? $"[{string.Join(",", check.Value.Tags)}] "
-										: "")}{
-									// Error message, but no stack trace
-									check.Value.Exception?.Message}");
-
-								// Show additional data for cache health check
-								if (check.Key.Equals("Cache", StringComparison.OrdinalIgnoreCase) && check.Value.Data.Any())
-								{
-									foreach (var data in check.Value.Data)
-									{
-										await context.Response.WriteAsync($"\n   • {data.Key}: {data.Value}");
-									}
-								}
-							}
-						}
-					}
+					ResponseWriter = WriteHealthResponse
 				});
 			});
+		}
+
+		/// <summary>
+		/// Writes the health check result as text, with the details of each check for authenticated users.
+		/// </summary>
+		private static async Task WriteHealthResponse(HttpContext context, HealthReport health)
+		{
+			await context.Response.WriteAsync($"[{health.Status}] - {HealthStatusMessage(health.Status)}", context.RequestAborted);
+
+			// Authenticated users see more details
+			if (!(context.User?.Identity?.IsAuthenticated).GetValueOrDefault())
+				return;
+
+			foreach (var check in health.Entries)
+			{
+				await context.Response.WriteAsync(FormatHealthCheck(check.Key, check.Value), context.RequestAborted);
+
+				// Show additional data for cache health check
+				if (check.Key.Equals("Cache", StringComparison.OrdinalIgnoreCase))
+					foreach (var data in check.Value.Data)
+						await context.Response.WriteAsync($"\n   • {data.Key}: {data.Value}", context.RequestAborted);
+			}
+		}
+
+		private static string HealthStatusMessage(HealthStatus status) => status switch
+		{
+			HealthStatus.Unhealthy => "I don't feel too well, please restart me.",
+			HealthStatus.Degraded => "I don't feel too well, but it's not my fault. Do not restart me.",
+			HealthStatus.Healthy => "I'm super, thanks for asking!",
+			_ => string.Empty
+		};
+
+		/// <summary>
+		/// Duration, name, status, description, tags and error message (no stack trace) of a health check.
+		/// </summary>
+		private static string FormatHealthCheck(string name, HealthReportEntry entry)
+		{
+			var description = string.IsNullOrWhiteSpace(entry.Description) || string.Equals(entry.Description, entry.ToString())
+				? ""
+				: $"- {entry.Description} ";
+			var tags = entry.Tags.Any()
+				? $"[{string.Join(",", entry.Tags)}] "
+				: "";
+
+			return $"\n - [{entry.Duration:c}] \"{name}\" : {entry.Status} {description}{tags}{entry.Exception?.Message}";
 		}
 	}
 }

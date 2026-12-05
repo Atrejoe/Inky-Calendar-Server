@@ -77,76 +77,7 @@ namespace InkyCal.Utils.Calendar
 				using (MiniProfiler.Current.Step($"Converting {Math.Min(occurrences.Count, maxEvents):n0} events"))
 					items.AddRange(occurrences
 								.OrderBy(x => x.Period.StartTime?.AsUtc)
-								.SelectMany(x =>
-								{
-									//For multi-day periods, list each day within the period separately
-
-									if (x.Source is not CalendarEvent calendarEvent)
-										return null;
-
-									var thisDate = date;
-									var result = new List<Event>();
-
-									var startLocal = x.Period.StartTime.ToSystemLocal();
-									// Period.EndTime is null in Ical.Net v5; compute it from StartTime + EffectiveDuration
-									var endCalDt = x.Period.EffectiveDuration.HasValue ? x.Period.StartTime?.Add(x.Period.EffectiveDuration.Value) : null;
-									var endLocal = endCalDt.ToSystemLocal();
-
-									while (result.Count < maxEvents
-									&& (endLocal is null || thisDate < endLocal))
-									{
-
-										var hasOverlap = (endLocal is null || thisDate < endLocal)
-										&& (startLocal is null || thisDate >= startLocal.Value.Date);
-
-										if (!hasOverlap)
-										{
-											thisDate = thisDate.AddDays(1);
-											continue;
-										}
-
-										var isAllDay = calendarEvent.IsAllDay
-										|| (startLocal <= thisDate
-										 && endLocal >= thisDate.AddDays(1)
-										 );
-
-										var start = isAllDay
-														? (TimeSpan?)null
-														: startLocal < thisDate
-															? TimeSpan.FromHours(0)
-															: (x.Period.StartTime?.IsUtc == true
-																? TimeZoneInfo.ConvertTimeFromUtc(x.Period.StartTime.AsUtc, TimeZoneInfo.Local) //Convert UTC to local, todo: make timezone of panel configurable?
-																: x.Period.StartTime?.Value ?? thisDate                                          //When timezone has been specified show as local time, do not touch
-																)
-																.TimeOfDay;
-										var end = isAllDay
-														? (TimeSpan?)null
-														: endLocal >= thisDate.AddDays(1)
-															? TimeSpan.FromHours(24)
-															: (endCalDt?.IsUtc == true
-																? TimeZoneInfo.ConvertTimeFromUtc(endCalDt.AsUtc, TimeZoneInfo.Local) //Convert UTC to local, todo: make timezone of panel configurable?
-																: endCalDt?.Value ?? thisDate.AddDays(1)                               //When timezone has been specified show as local time, do not touch
-																).TimeOfDay;
-
-
-										result.Add(new Event()
-										{
-											Date = thisDate,
-											//This needs clearer thought:
-											//The calender is set to a time zone
-											//Events can be in a specific timezone and can have a location
-											//Display of events often have the perspective from a specific time zone.
-											Start = start,
-											End = end,
-											Summary = calendarEvent.Summary,
-											CalendarName = (string)calendarEvent.Properties["X-WR-CALNAME"]?.Value
-										});
-
-										thisDate = thisDate.AddDays(1);
-									}
-
-									return result;
-								})
+								.SelectMany(x => ExpandOccurrence(x, date, maxEvents))
 								.OrderBy(x => x.Date)
 								.ThenBy(x => x.Start)
 								.ThenBy(x => x.End)
@@ -161,6 +92,76 @@ namespace InkyCal.Utils.Calendar
 				sbErrors.AppendLine($"No events in {calendars.Count:n0} calendars");
 
 			return items.Distinct().ToList();
+		}
+
+		/// <summary>
+		/// Lists an occurrence as an <see cref="Event"/> per day it spans (multi-day periods are listed per day), from <paramref name="date"/> on.
+		/// </summary>
+		private static List<Event> ExpandOccurrence(Occurrence occurrence, DateTime date, int maxEvents)
+		{
+			var result = new List<Event>();
+
+			if (occurrence.Source is not CalendarEvent calendarEvent)
+				return result;
+
+			var startTime = occurrence.Period.StartTime;
+			var startLocal = startTime.ToSystemLocal();
+			// Period.EndTime is null in Ical.Net v5; compute it from StartTime + EffectiveDuration
+			var endTime = occurrence.Period.EffectiveDuration.HasValue ? startTime?.Add(occurrence.Period.EffectiveDuration.Value) : null;
+			var endLocal = endTime.ToSystemLocal();
+
+			for (var thisDate = date; result.Count < maxEvents && (endLocal is null || thisDate < endLocal); thisDate = thisDate.AddDays(1))
+			{
+				var hasOverlap = startLocal is null || thisDate >= startLocal.Value.Date;
+				if (!hasOverlap)
+					continue;
+
+				var isAllDay = calendarEvent.IsAllDay
+					|| (startLocal <= thisDate && endLocal >= thisDate.AddDays(1));
+
+				result.Add(new Event()
+				{
+					Date = thisDate,
+					//This needs clearer thought:
+					//The calender is set to a time zone
+					//Events can be in a specific timezone and can have a location
+					//Display of events often have the perspective from a specific time zone.
+					Start = isAllDay ? null : GetStartTimeOfDay(startTime, startLocal, thisDate),
+					End = isAllDay ? null : GetEndTimeOfDay(endTime, endLocal, thisDate),
+					Summary = calendarEvent.Summary,
+					CalendarName = (string)calendarEvent.Properties["X-WR-CALNAME"]?.Value
+				});
+			}
+
+			return result;
+		}
+
+		/// <summary>
+		/// The start time of an event on <paramref name="date"/>: midnight when it started on an earlier day.
+		/// </summary>
+		private static TimeSpan GetStartTimeOfDay(CalDateTime startTime, DateTime? startLocal, DateTime date)
+		{
+			if (startLocal < date)
+				return TimeSpan.Zero;
+
+			return (startTime?.IsUtc == true
+				? TimeZoneInfo.ConvertTimeFromUtc(startTime.AsUtc, TimeZoneInfo.Local) //Convert UTC to local, todo: make timezone of panel configurable?
+				: startTime?.Value ?? date                                             //When timezone has been specified show as local time, do not touch
+				).TimeOfDay;
+		}
+
+		/// <summary>
+		/// The end time of an event on <paramref name="date"/>: 24:00 when it ends on a later day.
+		/// </summary>
+		private static TimeSpan GetEndTimeOfDay(CalDateTime endTime, DateTime? endLocal, DateTime date)
+		{
+			if (endLocal >= date.AddDays(1))
+				return TimeSpan.FromHours(24);
+
+			return (endTime?.IsUtc == true
+				? TimeZoneInfo.ConvertTimeFromUtc(endTime.AsUtc, TimeZoneInfo.Local) //Convert UTC to local, todo: make timezone of panel configurable?
+				: endTime?.Value ?? date.AddDays(1)                                  //When timezone has been specified show as local time, do not touch
+				).TimeOfDay;
 		}
 
 		/// <summary>

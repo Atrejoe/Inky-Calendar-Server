@@ -21,12 +21,13 @@ spec:
         app: inkycal
         component: web
     spec:
+      # The application does not use the Kubernetes API
+      automountServiceAccountToken: false
       containers:
       - env:
         # - name: ASPNETCORE_ENVIRONMENT
         #   value: Development
-        - name: ASPNETCORE_URLS
-          value: http://0.0.0.0:5000/
+        # Plain HTTP inside the cluster, TLS is terminated by the ingress
         - name: ASPNETCORE_HTTP_PORTS
           value: "5000"
         # - name: DOTNET_SYSTEM_GLOBALIZATION_INVARIANT
@@ -139,7 +140,8 @@ spec:
               name: inkycal-config
               key: OpenAIImageModel
               optional: true # Defaults to gpt-image-2
-        image: docker.io/atreyu/inkycal.server:latest
+        # Latest release of major version 1 (X.Y.Z releases are also published as X.Y and X), Keel picks up new releases
+        image: docker.io/atreyu/inkycal.server:1
         imagePullPolicy: Always
         name: web
         ports:
@@ -158,8 +160,10 @@ spec:
           limits:
             cpu: "4"
             memory: "6Gi"
+            ephemeral-storage: "1Gi"
           requests:
             memory: "512Mi"
+            ephemeral-storage: "128Mi"
             # Panel rendering (drawing, quantizing, GIF encoding) is CPU-bound and sub-panels render in parallel:
             # request enough CPU to not be throttled on a busy node
             cpu: "500m"
