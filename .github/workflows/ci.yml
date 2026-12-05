@@ -1,0 +1,237 @@
+name: CI
+
+# One pipeline for every push:
+# - builds and tests the libraries and app,
+# - on develop: maintains the release pull request and, once merged, creates the release (see RELEASING.md),
+# - builds the Docker image once and passes it as an artifact to the smoke test and the publish job,
+# - publishes that image to Docker Hub and the GitHub Container Registry, only when tests and smoke test passed:
+#   - develop: latest and X.Y.(Z+1)-dev.N
+#   - releases (vX.Y.Z tags, created by release-please or pushed): X.Y.Z, X.Y and X
+#   Other branches are built and smoke tested, not published.
+on:
+  push:
+    branches: ['**']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  # Nightly build of develop, to pick up updates of the base image
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+env:
+  IMAGE_ARCHIVE: inkycal-server.tar
+
+jobs:
+  test:
+    name: Builds and tests libraries & app
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # Test report
+      checks: write # Test report
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0 # Version is derived from the git tags
+
+    - name: Determine version
+      id: version
+      run: echo "version=$(.github/scripts/version.sh)" >> "$GITHUB_OUTPUT"
+
+    - name: Setup dotnet
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: |
+          11.0.x
+
+    # See also Dockerfile
+    - name: Install Ghostscript (for rendering PDFs) and time zone data
+      run: |
+        sudo apt-get update -y
+        sudo apt-get install -y ghostscript tzdata
+
+    - name: Install dependencies
+      run: dotnet restore InkyCal.sln
+
+    - name: Build
+      run: dotnet build InkyCal.sln --configuration Release --no-restore -p:Version=${{ steps.version.outputs.version }} -p:SourceRevisionId=${{ github.sha }}
+
+    - name: Test
+      env:
+        OpenWeatherAPIKey: ${{ secrets.OpenWeatherAPIKey }}
+      run: dotnet test InkyCal.sln --no-restore --verbosity normal --logger "trx;LogFileName=test-results.trx"
+
+    - name: Upload test results
+      uses: actions/upload-artifact@v7
+      if: success() || failure()
+      with:
+        name: testresults
+        path: '**/*.trx'
+        retention-days: 1
+
+    - name: Test Report
+      uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+      if: success() || failure()
+      with:
+        name: Dotnet testresult
+        path: '**/*.trx'
+        reporter: dotnet-trx
+
+  release:
+    # Runs before the Docker build, so a release commit is built with its release version
+    name: Release pull request / release
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Tags and releases
+      pull-requests: write # Release pull request
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    outputs:
+      tag_name: ${{ steps.release.outputs.release_created == 'true' && steps.release.outputs.tag_name || '' }}
+    steps:
+    - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      id: release
+      with:
+        target-branch: develop
+        config-file: release-please-config.json
+        manifest-file: .release-please-manifest.json
+
+  docker-build:
+    name: Build Docker image
+    needs: release
+    # Also when release did not run (other branches)
+    if: ${{ !cancelled() && needs.release.result != 'failure' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tags: ${{ steps.meta.outputs.tags }}
+    env:
+      # Release tag: created by release-please in this run, or the pushed tag
+      RELEASE_TAG: ${{ needs.release.outputs.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+      IS_DEVELOP: ${{ github.ref == 'refs/heads/develop' }}
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0 # Version is derived from the git tags, including a tag release-please just created
+
+    - name: Determine version
+      id: version
+      run: echo "version=$(.github/scripts/version.sh)" >> "$GITHUB_OUTPUT"
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+    - name: Determine tags and labels
+      id: meta
+      uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+      with:
+        images: |
+          atreyu/inkycal.server
+          ghcr.io/atrejoe/inkycal.server
+        flavor: latest=false
+        # Only develop and releases are published, other builds get no tags
+        tags: |
+          type=raw,value=latest,enable=${{ env.IS_DEVELOP }}
+          type=raw,value=${{ steps.version.outputs.version }},enable=${{ env.IS_DEVELOP == 'true' && env.RELEASE_TAG == '' }}
+          type=semver,pattern={{version}},value=${{ env.RELEASE_TAG }},enable=${{ env.RELEASE_TAG != '' }}
+          type=semver,pattern={{major}}.{{minor}},value=${{ env.RELEASE_TAG }},enable=${{ env.RELEASE_TAG != '' }}
+          type=semver,pattern={{major}},value=${{ env.RELEASE_TAG }},enable=${{ env.RELEASE_TAG != '' }}
+        labels: |
+          org.opencontainers.image.version=${{ steps.version.outputs.version }}
+
+    - name: Build Docker image
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: .
+        sbom: true
+        push: false
+        labels: ${{ steps.meta.outputs.labels }}
+        # OCI archive: keeps the SBOM attestation, can be pushed to the registries as is
+        outputs: type=oci,dest=${{ runner.temp }}/${{ env.IMAGE_ARCHIVE }}
+        build-args: |
+          VERSION=${{ steps.version.outputs.version }}
+          REVISION=${{ github.sha }}
+
+    - name: Upload Docker image
+      uses: actions/upload-artifact@v7
+      with:
+        name: docker-image
+        path: ${{ runner.temp }}/${{ env.IMAGE_ARCHIVE }}
+        retention-days: 1
+
+  smoke-test:
+    name: Smoke test
+    needs: docker-build
+    if: ${{ !cancelled() && needs.docker-build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Download Docker image
+      uses: actions/download-artifact@v8
+      with:
+        name: docker-image
+        path: ${{ runner.temp }}
+
+    - name: Load Docker image
+      run: skopeo copy "oci-archive:${{ runner.temp }}/${{ env.IMAGE_ARCHIVE }}" docker-daemon:inkycal.server:smoke-test
+
+    - name: Start container and wait until healthy
+      id: smoke-test
+      run: docker compose -f smoke-test/compose.yml up --wait --wait-timeout 180
+
+    - name: Explain failure
+      if: failure() && steps.smoke-test.outcome == 'failure'
+      run: |
+        compose="docker compose -f smoke-test/compose.yml"
+        $compose ps --all
+        $compose logs app
+
+        last_health_check=$(docker inspect --format '{{json .State.Health.Log}}' "$($compose ps --all -q app)" | jq -r '.[-1].Output // "none"' | tr '\n' ' ')
+        first_error=$($compose logs --no-log-prefix app | grep -m1 -E 'Unhandled exception|fail:|crit:')
+        echo "::error title=Smoke test failed::The container did not become healthy.%0ALast health check: ${last_health_check}%0AFirst error in log: ${first_error:-none}"
+
+  publish:
+    name: Publish Docker image
+    needs: [test, docker-build, smoke-test]
+    # Only images that passed the tests and the smoke test, and only develop and releases (which have tags)
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.smoke-test.result == 'success' && needs.docker-build.outputs.tags != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # GitHub Container Registry
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+    - name: Download Docker image
+      uses: actions/download-artifact@v8
+      with:
+        name: docker-image
+        path: ${{ runner.temp }}
+
+    - name: Log in to Docker Hub and the GitHub Container Registry
+      env:
+        DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+        DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        GITHUB_TOKEN: ${{ github.token }}
+        GITHUB_ACTOR: ${{ github.actor }}
+      run: |
+        echo "$DOCKER_PASSWORD" | skopeo login docker.io --username "$DOCKER_USERNAME" --password-stdin
+        echo "$GITHUB_TOKEN" | skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+    - name: Push Docker image
+      env:
+        TAGS: ${{ needs.docker-build.outputs.tags }}
+      run: |
+        while read -r tag; do
+          if [[ -n "$tag" ]]; then
+            echo "Pushing $tag"
+            skopeo copy --all --preserve-digests "oci-archive:$RUNNER_TEMP/$IMAGE_ARCHIVE" "docker://$tag"
+          fi
+        done <<< "$TAGS"

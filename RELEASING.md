@@ -33,12 +33,12 @@ Visual Studio, VS Code or GitHub Desktop.
 
 ## Creating a release
 
-The *Release* workflow ([release-please](https://github.com/googleapis/release-please)) keeps a release pull request open
+The *Release* job of the *CI* workflow ([release-please](https://github.com/googleapis/release-please)) keeps a release pull request open
 that bumps `version.txt` and adds the upcoming changes to `changelog.md`. Review (and edit) it, then merge it. That:
 
 1. tags the merge commit `vX.Y.Z`,
 2. creates a GitHub release with the changelog entry as release notes,
-3. publishes the Docker image `atreyu/inkycal.server` as `X.Y.Z`, `X.Y` and `X`.
+3. publishes the Docker image as `X.Y.Z`, `X.Y` and `X` (and `latest`, as it is a build of `develop`).
 
 To force a specific version, add a `Release-As: X.Y.Z` footer to a commit message.
 
@@ -51,11 +51,21 @@ To force a specific version, add a `Release-As: X.Y.Z` footer to a commit messag
 
 The version is the assembly (informational) version of the application, which Sentry also reports as the release.
 
-## Docker image tags
+## Docker images
 
-| Tag            | Contents                                        |
-|----------------|-------------------------------------------------|
-| `latest`       | Latest build of `develop`                       |
-| `X.Y.Z`        | Release X.Y.Z, never changes                    |
-| `X.Y`          | Latest patch release of X.Y                     |
-| `X`            | Latest release of major version X (no breaking changes) |
+The *CI* workflow builds the image once per commit and passes it as an artifact to the smoke test and the publish job,
+so the published image is exactly the image that was tested.
+Only images of `develop` and of releases that passed the tests and the smoke test are published, to:
+
+* Docker Hub: `atreyu/inkycal.server`
+* GitHub Container Registry: `ghcr.io/atrejoe/inkycal.server`
+
+| Tag                | Contents                                                |
+|--------------------|---------------------------------------------------------|
+| `latest`           | Latest build of `develop` (only `develop` is tagged `latest`) |
+| `X.Y.(Z+1)-dev.N`  | Build of `develop`, N commits after release X.Y.Z       |
+| `X.Y.Z`            | Release X.Y.Z                                           |
+| `X.Y`              | Latest patch release of X.Y                             |
+| `X`                | Latest release of major version X (no breaking changes) |
+
+`develop` is also rebuilt nightly, to pick up updates of the base image.

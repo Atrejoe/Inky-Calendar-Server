@@ -1,6 +1,6 @@
 name: Conventional commits
 
-# Versions and the changelog are derived from commit messages (see release-please.yml),
+# Versions and the changelog are derived from commit messages (see the Release job in ci.yml),
 # so commits on develop and pull request titles (squash merge commit messages) must be Conventional Commits.
 on:
   pull_request:

@@ -1,4 +1,4 @@
-[![Build and test](https://github.com/Atrejoe/Inky-Calendar-Server/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/Atrejoe/Inky-Calendar-Server/actions/workflows/build-and-test.yml)
+[![CI](https://github.com/Atrejoe/Inky-Calendar-Server/actions/workflows/ci.yml/badge.svg)](https://github.com/Atrejoe/Inky-Calendar-Server/actions/workflows/ci.yml)
 
 # Inky-Calendar Server
 
