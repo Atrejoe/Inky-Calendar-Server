@@ -13,7 +13,9 @@ spec:
   selector:
     app: inkycal
     component: web
-  sessionAffinity: ClientIP
+  sessionAffinity: {{ .Values.web.service.sessionAffinity }}
+  {{- if eq .Values.web.service.sessionAffinity "ClientIP" }}
   sessionAffinityConfig:
     clientIP:
       timeoutSeconds: {{ .Values.web.service.sessionAffinityTimeoutSeconds }}
+  {{- end }}
