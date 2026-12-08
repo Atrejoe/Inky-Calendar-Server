@@ -70,12 +70,26 @@ jobs:
         retention-days: 1
 
     - name: Test Report
+      id: test-report
       uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
       if: success() || failure()
       with:
         name: Dotnet testresult
         path: '**/*.trx'
         reporter: dotnet-trx
+        list-suites: failed # Only list failing suites and tests, so failures aren't buried among passing tests
+        list-tests: failed
+        collapsed: never
+        max-annotations: 50 # Annotate each failure (up to the max) on the run and the source line
+
+    - name: Link test report on failure
+      if: failure() && steps.test-report.outputs.url_html != ''
+      env:
+        FAILED: ${{ steps.test-report.outputs.failed }}
+        REPORT_URL: ${{ steps.test-report.outputs.url_html }}
+      run: |
+        echo "::error title=Tests failed::${FAILED} test(s) failed. Report: ${REPORT_URL}"
+        echo "Test report: ${REPORT_URL}"
 
   release:
     # Runs before the Docker build, so a release commit is built with its release version
