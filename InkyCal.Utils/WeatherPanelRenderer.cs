@@ -220,49 +220,7 @@ namespace InkyCal.Utils
 					if (weather is null)
 						context.DrawText(new(textOptions) { Origin = new PointF(0, y) }, $"No weather found for {station?.name}", primaryColor);
 					else
-					{
-						var firstIcon = (weather.list.OrderBy(l => l.dt).FirstOrDefault()?.weather.FirstOrDefault())?.icon;
-						var weatherIconDimensions = TextMeasurer.MeasureBounds(firstIcon ?? string.Empty, weatherTextOptions);
-
-						var allIcons = string.Join("", FontHelper.WeatherIconsMap.Values);
-						var weatherIconLineDimensions = TextMeasurer.MeasureBounds(allIcons, weatherTextOptions);
-
-						var widthPerIcon = (int)Math.Ceiling(weatherIconDimensions.Width);
-						var heightPerIcon = (int)Math.Ceiling(weatherIconLineDimensions.Height);
-						var iconPadding = 5;
-						var icons = (int)Math.Floor((decimal)width / (widthPerIcon + 2 * iconPadding));
-
-						var indentPerIcon = (int)Math.Ceiling(((double)width + iconPadding) / icons);
-
-						var x = 0;
-						foreach (var forecast in weather.list.OrderBy(l => l.dt).Take(icons))
-						{
-
-							if (FontHelper.WeatherIconsMap.TryGetValue(forecast.weather.FirstOrDefault()?.icon, out var icon))
-								context.DrawText(
-									new(weatherTextOptions) { Origin = new PointF(x + iconPadding, y) },
-									icon,
-									supportColor
-									);
-							else
-								context.DrawText(
-									new(textOptions) { Origin = new PointF(x, y) },
-									$"{forecast.weather.FirstOrDefault()?.icon} has no icon mapping",
-									errorColor);
-
-							context.DrawText(
-								new(textOptions) { Origin = new PointF(x + iconPadding, y + heightPerIcon + iconPadding) },
-								$@"{forecast.Date.ToLocalTime():HH:mm}
-{forecast.weather.FirstOrDefault()?.main}",
-								primaryColor);
-
-							x += indentPerIcon;
-
-						}
-
-						//var serialized = JsonConvert.SerializeObject(weather, Formatting.Indented);
-						//Console.Write(serialized);
-					}
+						DrawForecasts(context, weather, width, y, new ForecastStyle(textOptions, weatherTextOptions, primaryColor, supportColor, errorColor));
 
 				}
 				catch (Exception ex)
@@ -284,6 +242,54 @@ namespace InkyCal.Utils
 				});
 
 			return result;
+		}
+
+		/// <summary>
+		/// Fonts and colors for drawing the forecasts.
+		/// </summary>
+		private sealed record ForecastStyle(RichTextOptions Text, RichTextOptions Icon, Color Primary, Color Support, Color Error);
+
+		/// <summary>
+		/// Draws a row of forecasts (icon, time and description), as many as fit in <paramref name="width"/>.
+		/// </summary>
+		private static void DrawForecasts(IImageProcessingContext context, Weather.RootObject weather, int width, int y, ForecastStyle style)
+		{
+			var firstIcon = (weather.list.OrderBy(l => l.dt).FirstOrDefault()?.weather.FirstOrDefault())?.icon;
+			var weatherIconDimensions = TextMeasurer.MeasureBounds(firstIcon ?? string.Empty, style.Icon);
+
+			var allIcons = string.Join("", FontHelper.WeatherIconsMap.Values);
+			var weatherIconLineDimensions = TextMeasurer.MeasureBounds(allIcons, style.Icon);
+
+			var widthPerIcon = (int)Math.Ceiling(weatherIconDimensions.Width);
+			var heightPerIcon = (int)Math.Ceiling(weatherIconLineDimensions.Height);
+			var iconPadding = 5;
+			var icons = (int)Math.Floor((decimal)width / (widthPerIcon + 2 * iconPadding));
+
+			var indentPerIcon = (int)Math.Ceiling(((double)width + iconPadding) / icons);
+
+			var x = 0;
+			foreach (var forecast in weather.list.OrderBy(l => l.dt).Take(icons))
+			{
+				if (FontHelper.WeatherIconsMap.TryGetValue(forecast.weather.FirstOrDefault()?.icon, out var icon))
+					context.DrawText(
+						new(style.Icon) { Origin = new PointF(x + iconPadding, y) },
+						icon,
+						style.Support
+						);
+				else
+					context.DrawText(
+						new(style.Text) { Origin = new PointF(x, y) },
+						$"{forecast.weather.FirstOrDefault()?.icon} has no icon mapping",
+						style.Error);
+
+				context.DrawText(
+					new(style.Text) { Origin = new PointF(x + iconPadding, y + heightPerIcon + iconPadding) },
+					$@"{forecast.Date.ToLocalTime():HH:mm}
+{forecast.weather.FirstOrDefault()?.main}",
+					style.Primary);
+
+				x += indentPerIcon;
+			}
 		}
 
 		/// <summary>
