@@ -27,12 +27,12 @@
 
   <ItemGroup>
 	<PackageReference Include="Azure.Identity" Version="1.21.0" />
-	<PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.0" />
-	<PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.100">
+	<PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.1" />
+	<PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101">
 	  <PrivateAssets>all</PrivateAssets>
 	  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 	</PackageReference>
-	<PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
+	<PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" />
 	<PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364">
 	  <PrivateAssets>all</PrivateAssets>
 	  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
