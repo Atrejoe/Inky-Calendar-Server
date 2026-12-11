@@ -2,6 +2,13 @@
 
 Releases are versioned and this changelog is updated automatically from [Conventional Commits](https://www.conventionalcommits.org/), see [Releasing](https://github.com/Atrejoe/Inky-Calendar-Server/blob/develop/RELEASING.md).
 
+## [1.0.2](https://github.com/Atrejoe/Inky-Calendar-Server/compare/v1.0.1...v1.0.2) (2026-12-11)
+
+
+### Bug fixes
+
+* address SonarCloud findings in new code on develop ([#484](https://github.com/Atrejoe/Inky-Calendar-Server/issues/484)) ([3a1263d](https://github.com/Atrejoe/Inky-Calendar-Server/commit/3a1263d94752ca647b4c0e6101e3e6a698e9d9e2))
+
 ## [1.0.1](https://github.com/Atrejoe/Inky-Calendar-Server/compare/v1.0.0...v1.0.1) (2026-12-04)
 
 
