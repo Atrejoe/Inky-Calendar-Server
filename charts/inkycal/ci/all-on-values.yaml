@@ -6,6 +6,9 @@ redisInsight:
 mssql:
   enabled: true
   saPassword: Not-a-real-password-1
+  backup:
+    enabled: true
+    timeZone: Europe/Amsterdam
 web:
   ingress:
     enabled: true
