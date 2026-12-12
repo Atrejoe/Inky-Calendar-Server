@@ -140,11 +140,12 @@ spec:
               name: inkycal-config
               key: OpenAIImageModel
               optional: true # Defaults to gpt-image-2
-        # The image generation rate limit is per pod: 2 images per (30s x replicas) keeps the overall rate at 2 per 30s
+        # Image generation rate limit: with Cache__Type=Redis it is shared by all pods,
+        # otherwise it applies per pod (then multiply the window by the number of replicas to keep the overall rate)
         - name: OpenAIImagePermitLimit
           value: "2"
         - name: OpenAIImageRateLimitWindowSeconds
-          value: "120"
+          value: "30"
         # Latest release of major version 1 (X.Y.Z releases are also published as X.Y and X), Keel picks up new releases
         image: docker.io/atreyu/inkycal.server:1
         imagePullPolicy: Always
