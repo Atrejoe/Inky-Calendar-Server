@@ -26,15 +26,15 @@
 	<PackageReference Include="AspNetCore.HealthChecks.SqlServer" Version="9.0.0" />
 	<PackageReference Include="Bugsnag.AspNet.Core" Version="4.1.1" />
 	<PackageReference Include="Humanizer" Version="3.0.10" />
-	<PackageReference Include="Magick.NET.Core" Version="15.0.0" />
+	<PackageReference Include="Magick.NET.Core" Version="15.1.2" />
 	<PackageReference Include="Markdig.Signed" Version="1.6.0" />
-	<PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="11.0.0" />
-	<PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="11.0.0" />
-	<PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.100">
+	<PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="11.0.1" />
+	<PackageReference Include="Microsoft.AspNetCore.Identity.UI" Version="11.0.1" />
+	<PackageReference Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101">
 	  <PrivateAssets>all</PrivateAssets>
 	  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 	</PackageReference>
-	<PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.0">
+	<PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.1">
 	  <PrivateAssets>all</PrivateAssets>
 	  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 	</PackageReference>
@@ -47,7 +47,7 @@
 	  <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 	</PackageReference>
 	<PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
-	<PackageReference Include="System.Runtime.Caching" Version="11.0.0" />
+	<PackageReference Include="System.Runtime.Caching" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>
