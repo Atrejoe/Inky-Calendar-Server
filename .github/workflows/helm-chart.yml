@@ -84,3 +84,28 @@ jobs:
           echo "Rendering mssql.enabled without saPassword or existingSecret should fail"
           exit 1
         fi
+
+    - name: SQL Server backups
+      run: |
+        set -o pipefail
+        render() { helm template inkycal charts/inkycal --namespace inkycal --set mssql.enabled=true --set mssql.saPassword=x "$@"; }
+        fail() { echo "::error::$1"; exit 1; }
+        backup_claim() { grep -A2 -E '^kind: PersistentVolumeClaim' <<<"$1" | grep -q -E '^  name: mssql-backup$'; }
+
+        out=$(render)
+        grep -q -E '^kind: CronJob' <<<"$out" && fail "Backups are off by default"
+        grep -q 'mountPath: /var/opt/mssql/backup' <<<"$out" && fail "Without backups SQL Server mounts no backup volume"
+        grep -q 'MSSQL_MEMORY_LIMIT_MB' <<<"$out" || fail "SQL Server's memory must be capped"
+
+        out=$(render --set mssql.backup.enabled=true)
+        grep -q -E '^kind: CronJob' <<<"$out" || fail "Backups must add the CronJob"
+        backup_claim "$out" || fail "Backups must add the mssql-backup claim"
+        grep -q 'mountPath: /var/opt/mssql/backup' <<<"$out" || fail "SQL Server must mount the backup volume"
+
+        out=$(render --set mssql.backup.enabled=true --set mssql.backup.persistence.existingClaim=my-backups)
+        backup_claim "$out" && fail "An existing claim must not add the mssql-backup claim"
+        [[ $(grep -c 'claimName: my-backups' <<<"$out") == 2 ]] || fail "SQL Server and the job must use the existing claim"
+
+        out=$(helm template inkycal charts/inkycal --namespace inkycal --set mssql.backup.enabled=true)
+        grep -q -E '^kind: CronJob' <<<"$out" && fail "Backups come only with the chart's SQL Server"
+        echo "Backup checks passed"

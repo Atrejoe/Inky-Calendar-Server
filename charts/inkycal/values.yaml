@@ -176,3 +176,27 @@ mssql:
       cpu: 250m
       # SQL Server needs at least 2 GB of memory.
       memory: 2Gi
+  # SQL Server sizes its memory from the node's, not from the container's limit: without a cap it
+  # can grow past resources.limits.memory and be killed. About 80% of that limit; empty for no cap.
+  memoryLimitMB: 3200
+  # Nightly backups of the InkyCal database (config.database.database) to their own volume.
+  backup:
+    enabled: false
+    # Cron schedule, in timeZone (an IANA name such as Europe/Amsterdam; empty: the cluster's, often UTC).
+    schedule: "30 3 * * *"
+    timeZone: ""
+    # Backups to keep: older ones are deleted after each successful backup.
+    keep: 14
+    persistence:
+      # An existing claim to back up to, instead of the chart's mssql-backup claim.
+      existingClaim: ""
+      # Room for keep backups: each is about the size of the database (Express has no compression).
+      size: 20Gi
+      accessMode: ReadWriteOnce
+      storageClassName: nfs-readwriteonce
+    resources:
+      limits:
+        memory: 256Mi
+      requests:
+        cpu: 50m
+        memory: 64Mi

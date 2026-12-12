@@ -63,11 +63,20 @@ spec:
             secretKeyRef:
               name: {{ include "inkycal.mssqlSecretName" . }}
               key: {{ include "inkycal.mssqlSecretKey" . }}
+        {{- with $m.memoryLimitMB }}
+        - name: MSSQL_MEMORY_LIMIT_MB
+          value: {{ . | quote }}
+        {{- end }}
         resources:
           {{- toYaml $m.resources | nindent 10 }}
         volumeMounts:
         - name: mssql-data
           mountPath: /var/opt/mssql
+        {{- if $m.backup.enabled }}
+        # SQL Server writes the backups itself: the backup job only tells it to.
+        - name: mssql-backup
+          mountPath: /var/opt/mssql/backup
+        {{- end }}
         startupProbe:
           tcpSocket:
             port: 1433
@@ -85,6 +94,12 @@ spec:
         securityContext:
           {{- include "inkycal.containerSecurity" 10001 | nindent 10 }}
       restartPolicy: Always
+      {{- if $m.backup.enabled }}
+      volumes:
+      - name: mssql-backup
+        persistentVolumeClaim:
+          claimName: {{ include "inkycal.mssqlBackupClaim" . }}
+      {{- end }}
   volumeClaimTemplates:
   - metadata:
       name: mssql-data
