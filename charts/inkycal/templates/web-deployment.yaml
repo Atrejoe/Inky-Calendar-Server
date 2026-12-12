@@ -19,6 +19,10 @@ spec:
     matchLabels:
       app: inkycal
       component: web
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      {{- toYaml .Values.web.rollingUpdate | nindent 6 }}
   template:
     metadata:
       labels:
@@ -31,13 +35,43 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
+      terminationGracePeriodSeconds: {{ .Values.web.terminationGracePeriodSeconds }}
       containers:
       - name: web
         image: {{ include "inkycal.webImage" . }}
         imagePullPolicy: {{ .Values.web.image.pullPolicy }}
         ports:
-        - containerPort: 5000
+        - name: http
+          containerPort: 5000
           protocol: TCP
+        {{- with .Values.web.probes }}
+        {{- if .enabled }}
+        startupProbe:
+          httpGet:
+            path: {{ .path }}
+            port: http
+          periodSeconds: {{ .startup.periodSeconds }}
+          failureThreshold: {{ .startup.failureThreshold }}
+        readinessProbe:
+          httpGet:
+            path: {{ .path }}
+            port: http
+          periodSeconds: {{ .readiness.periodSeconds }}
+          failureThreshold: {{ .readiness.failureThreshold }}
+        livenessProbe:
+          httpGet:
+            path: {{ .path }}
+            port: http
+          periodSeconds: {{ .liveness.periodSeconds }}
+          failureThreshold: {{ .liveness.failureThreshold }}
+        {{- end }}
+        {{- end }}
+        {{- if .Values.web.preStopSleepSeconds }}
+        lifecycle:
+          preStop:
+            exec:
+              command: ["sleep", "{{ .Values.web.preStopSleepSeconds }}"]
+        {{- end }}
         env:
         - name: ASPNETCORE_URLS
           value: http://0.0.0.0:5000/
