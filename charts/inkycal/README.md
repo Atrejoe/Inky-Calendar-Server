@@ -7,6 +7,7 @@ Deploys the InkyCal server, and optionally:
 | Redis cache (one master, replicas) | `cache.type: Redis` | Memory |
 | Redis Insight, behind a Tailscale ingress | `redisInsight.enabled` (with the chart's Redis) | off |
 | SQL Server for InkyCal's database | `mssql.enabled` | off |
+| Nightly backups of that database | `mssql.backup.enabled` | off |
 | Ingress for the web app | `web.ingress.enabled` | off |
 
 ```bash
@@ -48,6 +49,79 @@ generated password would change on every sync.
 SQL Server images are built for amd64 only; `mssql.nodeSelector` keeps it on amd64 nodes. It needs
 at least 2 GB of memory. The default edition is Express, which is free for production use (its
 databases are limited to 10 GB).
+
+SQL Server sizes its memory from the node's, not from the container's limit, and could grow past
+`mssql.resources.limits.memory` and be killed. `mssql.memoryLimitMB` (3200, for the 4 Gi limit) caps
+it at about 80% of that limit: change the two together.
+
+SQL Server on Linux supports its data files (`mssql.persistence`, by default on `nfs-readwriteonce`)
+on NFS only from NFS 4.2: check the storage class's NFS version, or use local or block storage.
+Backups can go to NFS of any version.
+
+### Backups
+
+With `mssql.backup.enabled`, the `mssql-backup` CronJob backs up the database
+(`config.database.database`) every night (`mssql.backup.schedule`, in `mssql.backup.timeZone`) with
+`BACKUP DATABASE … WITH CHECKSUM`, checks the file with `RESTORE VERIFYONLY`, and keeps the newest
+`mssql.backup.keep` backups (14). Express has no SQL Agent to schedule backups, and no backup
+compression: each backup is about the size of the database.
+
+The backups go to the `mssql-backup` claim (`mssql.backup.persistence`, e.g. a storage class on a
+NAS) or to `mssql.backup.persistence.existingClaim`. SQL Server writes them itself, so its pod mounts
+that volume at `/var/opt/mssql/backup`; the job runs on SQL Server's node, so a ReadWriteOnce volume
+works. Neither Helm nor Argo CD deletes the claim, so the backups outlive the release.
+
+The files are named `<database>-<UTC time>.bak`, e.g. `InkyCal-20261212T023000Z.bak`. The job only
+deletes files named like that, so a backup copied in by hand stays. SQL Server runs as user 10001: on
+an NFS volume the share must let that user write (the pod's `fsGroup` doesn't apply to NFS).
+
+Back up now, and see the result:
+
+```bash
+kubectl -n inkycal create job --from=cronjob/mssql-backup mssql-backup-now
+kubectl -n inkycal logs -f job/mssql-backup-now
+```
+
+Restore a backup (InkyCal stopped, so nothing writes meanwhile):
+
+```bash
+kubectl -n inkycal scale deployment web --replicas=0   # or web.replicas: 0 with Argo CD
+kubectl -n inkycal exec -it mssql-0 -- /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C \
+  -Q "RESTORE DATABASE [InkyCal] FROM DISK = N'/var/opt/mssql/backup/InkyCal-20261212T023000Z.bak' WITH REPLACE, CHECKSUM"
+```
+
+### Moving the database from another SQL Server
+
+To move an existing InkyCal database, e.g. from SQL Server in Docker on a NAS, restore a backup of it
+before InkyCal starts on the new server, otherwise it creates an empty database:
+
+1. On the old server, back up the database. In Docker:
+
+   ```bash
+   docker exec -it <container> /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C \
+     -Q "BACKUP DATABASE [InkyCal] TO DISK = N'/var/opt/mssql/data/InkyCal-move.bak' WITH CHECKSUM"
+   docker cp <container>:/var/opt/mssql/data/InkyCal-move.bak .
+   ```
+
+   Older images have `sqlcmd` in `/opt/mssql-tools/bin`. The new server must run the same SQL
+   Server version or a newer one (the chart's default is 2022).
+2. Set `mssql.enabled`, `mssql.backup.enabled` and `web.replicas: 0`, and sync. SQL Server starts,
+   InkyCal doesn't.
+3. Copy the backup in and restore it. `RESTORE FILELISTONLY` lists the logical file names for `MOVE`:
+
+   ```bash
+   kubectl -n inkycal cp InkyCal-move.bak mssql-0:/var/opt/mssql/backup/InkyCal-move.bak
+   kubectl -n inkycal exec -it mssql-0 -- /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C \
+     -Q "RESTORE FILELISTONLY FROM DISK = N'/var/opt/mssql/backup/InkyCal-move.bak'"
+   kubectl -n inkycal exec -it mssql-0 -- /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C \
+     -Q "RESTORE DATABASE [InkyCal] FROM DISK = N'/var/opt/mssql/backup/InkyCal-move.bak'
+         WITH MOVE N'<data name>' TO N'/var/opt/mssql/data/InkyCal.mdf',
+              MOVE N'<log name>' TO N'/var/opt/mssql/data/InkyCal_log.ldf', CHECKSUM"
+   ```
+
+   InkyCal connects as `sa`, so the database's own users and logins don't need moving.
+4. Set `web.replicas` back and sync. InkyCal applies any newer migrations on start.
+5. Run a backup now (above) and check it, then stop the old server. Keep its last backup a while.
 
 ## Taking over from the plain manifests in `k8s/`
 

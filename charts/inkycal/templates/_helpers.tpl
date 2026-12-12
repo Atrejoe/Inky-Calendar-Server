@@ -33,6 +33,10 @@ runAsUser: {{ . }}
 {{ if .Values.mssql.existingSecret }}{{ .Values.mssql.existingSecretKey }}{{ else }}sa-password{{ end }}
 {{- end }}
 
+{{- define "inkycal.mssqlBackupClaim" -}}
+{{ .Values.mssql.backup.persistence.existingClaim | default "mssql-backup" }}
+{{- end }}
+
 {{/* The cache type, checked: Memory or Redis. */}}
 {{- define "inkycal.cacheType" -}}
 {{- $type := .Values.cache.type -}}
