@@ -1,0 +1,86 @@
+name: Helm chart
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'charts/**'
+      - '.github/workflows/helm-chart.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint and validate the Helm chart
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+
+    # Pinned to a commit (v4.3.1): a tag can be moved to other code.
+    - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4
+
+    # The release download, checked against its published SHA-256 (from the release's CHECKSUMS).
+    - name: Install kubeconform
+      env:
+        KUBECONFORM_VERSION: v0.6.7
+        KUBECONFORM_SHA256: 95f14e87aa28c09d5941f11bd024c1d02fdc0303ccaa23f61cef67bc92619d73
+      run: |
+        curl -sSLf --proto '=https' --proto-redir '=https' -o kubeconform.tar.gz \
+          "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+        echo "${KUBECONFORM_SHA256}  kubeconform.tar.gz" | sha256sum --check --strict
+        sudo tar -xzf kubeconform.tar.gz -C /usr/local/bin kubeconform
+        rm kubeconform.tar.gz
+
+    - name: Lint
+      run: |
+        helm lint charts/inkycal
+        for values in charts/inkycal/ci/*.yaml; do
+          helm lint charts/inkycal --values "$values"
+        done
+
+    - name: Render and validate against the Kubernetes schemas
+      run: |
+        set -o pipefail
+        helm template inkycal charts/inkycal --namespace inkycal | kubeconform -strict -summary
+        for values in charts/inkycal/ci/*.yaml; do
+          echo "::group::$values"
+          helm template inkycal charts/inkycal --namespace inkycal --values "$values" | kubeconform -strict -summary
+          echo "::endgroup::"
+        done
+
+    - name: The cache type decides whether Redis is deployed
+      run: |
+        set -o pipefail
+        render() { helm template inkycal charts/inkycal --namespace inkycal "$@"; }
+        redis_deployed() { grep -q -E '^kind: StatefulSet' <<<"$1" && grep -q -E '^  name: redis$' <<<"$1"; }
+        fail() { echo "::error::$1"; exit 1; }
+
+        out=$(render)
+        redis_deployed "$out" && fail "Memory (the default) must not deploy Redis"
+        grep -q 'Cache:Redis:ConnectionString' <<<"$out" && fail "Memory must not set a Redis connection string"
+
+        out=$(render --set cache.type=Redis)
+        redis_deployed "$out" || fail "Redis must deploy Redis"
+        grep -q 'redis-master.inkycal.svc.cluster.local:6379' <<<"$out" || fail "Redis must connect to the chart's Redis"
+
+        out=$(render --set cache.type=Redis --set cache.redis.external.connectionString=redis.example.com:6379)
+        redis_deployed "$out" && fail "An external Redis must not deploy Redis"
+        grep -q 'redis.example.com:6379' <<<"$out" || fail "An external Redis must be connected to"
+
+        out=$(render --values charts/inkycal/ci/external-redis-values.yaml)
+        redis_deployed "$out" && fail "An external Redis from a Secret must not deploy Redis"
+        grep -q 'name: redisinsight$' <<<"$out" && fail "Redis Insight comes only with the chart's Redis"
+
+        render --set cache.type=redis > /dev/null 2>&1 && fail "An unknown cache type must fail"
+        echo "Cache type checks passed"
+
+    - name: SQL Server without a password must fail
+      run: |
+        if helm template inkycal charts/inkycal --set mssql.enabled=true > /dev/null 2>&1; then
+          echo "Rendering mssql.enabled without saPassword or existingSecret should fail"
+          exit 1
+        fi

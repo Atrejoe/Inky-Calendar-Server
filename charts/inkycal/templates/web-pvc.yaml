@@ -1,0 +1,22 @@
+{{- $dp := .Values.web.dataProtection }}
+{{- if $dp.create }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $dp.claimName }}
+  labels:
+    {{- include "inkycal.labels" . | nindent 4 }}
+    app: inkycal
+  annotations:
+    # Keep the keys (and so everyone's sign-in) when the release is uninstalled.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+  - {{ $dp.accessMode }}
+  {{- with $dp.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $dp.size }}
+{{- end }}

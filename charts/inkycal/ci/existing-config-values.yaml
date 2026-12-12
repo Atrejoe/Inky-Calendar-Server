@@ -1,0 +1,12 @@
+# Settings and SQL Server password from existing objects, as in the current cluster.
+config:
+  create: false
+web:
+  dataProtection:
+    create: false
+cache:
+  type: Redis
+mssql:
+  enabled: true
+  existingSecret: inkycal-secrets
+  existingSecretKey: db-password
