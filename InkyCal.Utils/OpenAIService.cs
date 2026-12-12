@@ -4,8 +4,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
-using System.Threading.RateLimiting;
 using System.Threading.Tasks;
+using InkyCal.Utils.RateLimiting;
 using OpenAI;
 using OpenAI.Chat;
 using OpenAI.Images;
@@ -33,16 +33,21 @@ namespace InkyCal.Utils
 		// Serialises the full chat→image pipeline so at most one request is in-flight at a time.
 		private static readonly SemaphoreSlim _semaphore = new(initialCount: 1, maxCount: 1);
 
-		// Limits image generation to 2 requests per 30-second window.
-		private static readonly RateLimiter _rateLimiter = new SlidingWindowRateLimiter(
-			new SlidingWindowRateLimiterOptions
-			{
-				Window = TimeSpan.FromSeconds(30),
-				PermitLimit = 2,
-				QueueLimit = 100,
-				QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-				SegmentsPerWindow = 60
-			});
+		// Limits image generation to OpenAIImagePermitLimit (default 2) requests per OpenAIImageRateLimitWindowSeconds (default 30).
+		// Applies per process (pod), unless replaced by a limiter shared by all pods (see SetRateLimiter).
+		private static IImageGenerationRateLimiter _rateLimiter = new LocalImageGenerationRateLimiter(
+			Server.Config.Config.OpenAIImagePermitLimit,
+			TimeSpan.FromSeconds(Server.Config.Config.OpenAIImageRateLimitWindowSeconds));
+
+		/// <summary>
+		/// Sets the rate limiter for image generation, e.g. a <see cref="RedisImageGenerationRateLimiter"/> to share the limit across pods.
+		/// Defaults to a <see cref="LocalImageGenerationRateLimiter"/>, which limits per process.
+		/// </summary>
+		/// <param name="rateLimiter">The rate limiter to use.</param>
+		public static void SetRateLimiter(IImageGenerationRateLimiter rateLimiter)
+		{
+			_rateLimiter = rateLimiter ?? throw new ArgumentNullException(nameof(rateLimiter));
+		}
 
 		/// <summary>
 		/// Initialises the service with the given API key.
@@ -98,9 +103,7 @@ namespace InkyCal.Utils
 			{
 				using (MiniProfiler.Current.Step("Waiting for image generation slot"))
 				{
-					var lease = await _rateLimiter.AcquireAsync(cancellationToken: cancellationToken);
-					if (!lease.IsAcquired)
-						throw new InvalidOperationException("Could not acquire image-generation rate-limit slot.");
+					await _rateLimiter.WaitAsync(cancellationToken);
 				}
 
 				using var client = new OpenAIClient(_apiKey);
