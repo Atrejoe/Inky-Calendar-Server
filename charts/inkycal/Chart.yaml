@@ -3,8 +3,9 @@ name: inkycal
 description: InkyCal server, with optional Redis cache, Redis Insight and SQL Server
 type: application
 version: 0.1.0
-# The image tag used when image.tag is empty.
-appVersion: "redis"
+# The image tag used when web.image.tag is empty: the major version tag, which every 1.x.y release also
+# publishes (see the Docker job in .github/workflows/ci.yml), so Keel picks up new 1.x releases.
+appVersion: "1"
 home: https://github.com/Atrejoe/Inky-Calendar-Server
 sources:
   - https://github.com/Atrejoe/Inky-Calendar-Server
