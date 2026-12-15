@@ -22,11 +22,13 @@ web:
     limits:
       cpu: "4"
       memory: 6Gi
+      ephemeral-storage: 1Gi
     requests:
       # Panel rendering (drawing, quantizing, GIF encoding) is CPU-bound and sub-panels render in
       # parallel: request enough CPU to not be throttled on a busy node.
       cpu: 500m
       memory: 512Mi
+      ephemeral-storage: 128Mi
   # Extra environment variables, e.g. ASPNETCORE_ENVIRONMENT.
   extraEnv: []
   nodeSelector: {}

@@ -31,6 +31,7 @@ spec:
         {{- toYaml . | nindent 8 }}
         {{- end }}
     spec:
+      automountServiceAccountToken: false # InkyCal does not use the Kubernetes API
       containers:
       - name: web
         image: {{ include "inkycal.webImage" . }}
@@ -39,8 +40,7 @@ spec:
         - containerPort: 5000
           protocol: TCP
         env:
-        - name: ASPNETCORE_URLS
-          value: http://0.0.0.0:5000/
+        # Plain HTTP inside the cluster, TLS is terminated by the ingress
         - name: ASPNETCORE_HTTP_PORTS
           value: "5000"
         - name: DatabaseEnabled
