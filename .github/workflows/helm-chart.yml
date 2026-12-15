@@ -128,8 +128,8 @@ jobs:
       run: |
         set -o pipefail
         render() { helm template inkycal charts/inkycal --namespace inkycal --set mssql.enabled=true --set mssql.existingSecret=mssql-sa "$@"; }
-        fail() { echo "::error::$1"; exit 1; }
-        backup_claim() { grep -A2 -E '^kind: PersistentVolumeClaim' <<<"$1" | grep -q -E '^  name: mssql-backup$'; }
+        fail() { local message=$1; echo "::error::$message"; exit 1; }
+        backup_claim() { local rendered=$1; grep -A2 -E '^kind: PersistentVolumeClaim' <<<"$rendered" | grep -q -E '^  name: mssql-backup$'; }
 
         out=$(render)
         grep -q -E '^kind: CronJob' <<<"$out" && fail "Backups are off by default"
