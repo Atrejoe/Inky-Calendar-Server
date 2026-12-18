@@ -83,7 +83,18 @@ spec:
             port: 1433
           periodSeconds: 10
         securityContext:
-          {{- include "inkycal.containerSecurity" 10001 | nindent 10 }}
+          # sqlservr carries the file capability cap_net_bind_service+ep: the kernel refuses to run it
+          # ("Operation not permitted") unless that capability is in the container's bounding set.
+          capabilities:
+            drop:
+            - ALL
+            add:
+            - NET_BIND_SERVICE
+          seccompProfile:
+            type: RuntimeDefault
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          runAsUser: 10001
       restartPolicy: Always
   volumeClaimTemplates:
   - metadata:

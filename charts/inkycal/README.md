@@ -49,6 +49,12 @@ SQL Server images are built for amd64 only; `mssql.nodeSelector` keeps it on amd
 at least 2 GB of memory. The default edition is Express, which is free for production use (its
 databases are limited to 10 GB).
 
+The data volume uses `mssql.persistence.storageClassName` (`nfs-readwriteonce` by default; empty for
+the cluster's default class). A first start may log `pod has unbound immediate PersistentVolumeClaims`
+while the provisioner creates the volume; if the pod stays Pending, check the claim with
+`kubectl describe pvc mssql-data-mssql-0`. The claim template of a StatefulSet can't be changed in
+place: to switch storage class, delete the StatefulSet (`--cascade=orphan`) and the claim first.
+
 ## Taking over from the plain manifests in `k8s/`
 
 Names, labels and selectors are the same as in `k8s/`, so the chart can take over the running
