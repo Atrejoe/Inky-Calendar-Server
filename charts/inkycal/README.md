@@ -45,6 +45,12 @@ The `sa` password comes from `mssql.existingSecret` (preferred, e.g. a SealedSec
 `mssql.saPassword`. The chart doesn't generate one: Argo CD renders charts without the cluster, so a
 generated password would change on every sync.
 
+SQL Server requires a password of 8 to 128 characters, from at least three of uppercase letters,
+lowercase letters, digits and symbols; otherwise it doesn't start ("Password validation failed").
+The chart checks `mssql.saPassword` against that, but can't check a password in `mssql.existingSecret`.
+SQL Server takes the password only on its first start, when it sets up its data volume: to change it
+later, also change it in SQL Server (`ALTER LOGIN sa WITH PASSWORD = ...`).
+
 SQL Server images are built for amd64 only; `mssql.nodeSelector` keeps it on amd64 nodes. It needs
 at least 2 GB of memory. The default edition is Express, which is free for production use (its
 databases are limited to 10 GB).

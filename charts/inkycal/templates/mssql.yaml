@@ -12,7 +12,7 @@ metadata:
 type: Opaque
 stringData:
   # No generated password: Argo CD renders without the cluster, so it would change on every sync.
-  sa-password: {{ required "mssql.enabled needs mssql.saPassword or mssql.existingSecret" $m.saPassword | quote }}
+  sa-password: {{ include "inkycal.mssqlSaPassword" . | quote }}
 ---
 {{- end }}
 apiVersion: apps/v1

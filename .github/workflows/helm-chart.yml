@@ -78,9 +78,15 @@ jobs:
         render --set cache.type=redis > /dev/null 2>&1 && fail "An unknown cache type must fail"
         echo "Cache type checks passed"
 
-    - name: SQL Server without a password must fail
+    - name: SQL Server needs a password that meets its policy
       run: |
-        if helm template inkycal charts/inkycal --set mssql.enabled=true > /dev/null 2>&1; then
-          echo "Rendering mssql.enabled without saPassword or existingSecret should fail"
-          exit 1
-        fi
+        render() { helm template inkycal charts/inkycal --namespace inkycal --set mssql.enabled=true "$@" > /dev/null 2>&1; }
+        fail() { echo "::error::$1"; exit 1; }
+
+        render && fail "mssql.enabled without saPassword or existingSecret must fail"
+        render --set-string mssql.saPassword=Short-1 && fail "A password under 8 characters must fail"
+        render --set-string mssql.saPassword=abcdefg1 && fail "A password of two kinds of characters must fail"
+        render --set-string mssql.saPassword=abc-efg1 || fail "A password of three kinds of characters must pass"
+        render --set-string mssql.saPassword=Abcdefg1 || fail "A password of three kinds of characters must pass"
+        render --set mssql.existingSecret=mssql-sa || fail "A password from an existing Secret is not checked"
+        echo "SQL Server password checks passed"
