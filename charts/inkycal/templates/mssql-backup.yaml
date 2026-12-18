@@ -1,0 +1,132 @@
+{{- if and .Values.mssql.enabled .Values.mssql.backup.enabled }}
+{{- $m := .Values.mssql }}
+{{- $b := $m.backup }}
+{{- if not $b.persistence.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mssql-backup
+  labels:
+    {{- include "inkycal.labels" . | nindent 4 }}
+    app: inkycal
+    component: mssql-backup
+  annotations:
+    # The backups outlive the release: neither Helm nor Argo CD deletes this claim.
+    helm.sh/resource-policy: keep
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+  - {{ $b.persistence.accessMode }}
+  resources:
+    requests:
+      storage: {{ $b.persistence.size }}
+  {{- with $b.persistence.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+---
+{{- end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mssql-backup
+  labels:
+    {{- include "inkycal.labels" . | nindent 4 }}
+    app: inkycal
+    component: mssql-backup
+spec:
+  schedule: {{ $b.schedule | quote }}
+  {{- with $b.timeZone }}
+  timeZone: {{ . | quote }}
+  {{- end }}
+  concurrencyPolicy: Forbid
+  # A backup missed by more than an hour (e.g. the cluster was down) waits for the next night.
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app: inkycal
+            component: mssql-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false # The job does not use the Kubernetes API
+          securityContext:
+            fsGroup: 10001
+          {{- with $m.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          # On SQL Server's node: its image (which has sqlcmd) is there already, and the backup
+          # volume can be mounted even when it is ReadWriteOnce.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+              - labelSelector:
+                  matchLabels:
+                    app: inkycal
+                    component: mssql
+                topologyKey: kubernetes.io/hostname
+          containers:
+          - name: backup
+            image: {{ $m.image.repository }}:{{ $m.image.tag }}
+            imagePullPolicy: {{ $m.image.pullPolicy }}
+            env:
+            - name: DB_Database
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ .Values.config.configMapName }}
+                  key: DB_Database
+            # Read by sqlcmd, so the password is not on its command line.
+            - name: SQLCMDPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "inkycal.mssqlSecretName" . }}
+                  key: {{ include "inkycal.mssqlSecretKey" . }}
+            - name: KEEP
+              value: {{ $b.keep | int | quote }}
+            command: ["/bin/bash", "-c"]
+            args:
+            - |
+              set -euo pipefail
+              # Newer images have the tools in mssql-tools18, older ones in mssql-tools.
+              sqlcmd=$(ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd 2>/dev/null | head -n 1 || true)
+              [[ -n "$sqlcmd" ]] || { echo "sqlcmd not found in the SQL Server image"; exit 1; }
+              # The name goes into SQL and a file name.
+              [[ "$DB_Database" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "Unexpected database name: $DB_Database"; exit 1; }
+              (( KEEP >= 1 )) || { echo "mssql.backup.keep must be at least 1"; exit 1; }
+
+              dir=/var/opt/mssql/backup
+              file="$dir/$DB_Database-$(date -u +%Y%m%dT%H%M%SZ).bak"
+              echo "Backing up $DB_Database to $file"
+              # CHECKSUM checks every page while backing up, VERIFYONLY checks the file it wrote.
+              # -C trusts the server's self-signed certificate; -b fails on SQL errors.
+              "$sqlcmd" -S mssql,1433 -U sa -C -b -l 30 -Q "
+                BACKUP DATABASE [$DB_Database] TO DISK = N'$file' WITH CHECKSUM, INIT;
+                RESTORE VERIFYONLY FROM DISK = N'$file' WITH CHECKSUM;"
+
+              # Keep the newest KEEP backups. Only files named by this job: others (e.g. a backup
+              # copied in by hand) are left alone.
+              ours=("$dir/$DB_Database"-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.bak)
+              ls -1t "${ours[@]}" | tail -n +"$((KEEP + 1))" | while read -r old; do
+                echo "Deleting $old"
+                rm -f -- "$old"
+              done
+              echo "Backups kept:"
+              ls -lht "$dir/$DB_Database"-*.bak
+            resources:
+              {{- toYaml $b.resources | nindent 14 }}
+            volumeMounts:
+            - name: mssql-backup
+              mountPath: /var/opt/mssql/backup
+            securityContext:
+              {{- include "inkycal.containerSecurity" 10001 | nindent 14 }}
+          volumes:
+          - name: mssql-backup
+            persistentVolumeClaim:
+              claimName: {{ include "inkycal.mssqlBackupClaim" . }}
+{{- end }}
