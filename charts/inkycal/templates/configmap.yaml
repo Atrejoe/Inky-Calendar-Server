@@ -1,0 +1,26 @@
+{{- if .Values.config.create }}
+{{- $c := .Values.config }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $c.configMapName }}
+  labels:
+    {{- include "inkycal.labels" . | nindent 4 }}
+    app: inkycal
+data:
+  TZ: {{ $c.TZ | quote }}
+  TraceQueries: {{ $c.TraceQueries | quote }}
+  GoogleOAuth__Enabled: {{ $c.googleOAuth.enabled | quote }}
+  GoogleOAuth__ClientId: {{ $c.googleOAuth.clientId | quote }}
+  GoogleOAuth__ProjectId: {{ $c.googleOAuth.projectId | quote }}
+  GoogleOAuth__Website: {{ $c.googleOAuth.website | quote }}
+  GoogleOAuth__InkyCalRoot: {{ $c.googleOAuth.inkyCalRoot | quote }}
+  {{- if .Values.mssql.enabled }}
+  DB_Server: {{ printf "mssql.%s.svc.cluster.local" .Release.Namespace | quote }}
+  DB_User: "sa"
+  {{- else }}
+  DB_Server: {{ $c.database.server | quote }}
+  DB_User: {{ $c.database.user | quote }}
+  {{- end }}
+  DB_Database: {{ $c.database.database | quote }}
+{{- end }}

@@ -1,0 +1,212 @@
+{{- if include "inkycal.redisDeploy" . }}
+{{- $r := .Values.redis }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-config
+  labels:
+    {{- include "inkycal.labels" . | nindent 4 }}
+    app: inkycal
+    component: redis
+data:
+  redis.conf: |
+    # Redis configuration for InkyCal caching with HA support
+
+    # Memory settings
+    maxmemory {{ $r.maxmemory }}
+    maxmemory-policy allkeys-lru
+
+    # Persistence (disabled for cache workload)
+    save ""
+    appendonly no
+
+    # Replication settings
+    replica-read-only yes
+    repl-diskless-sync yes
+    repl-diskless-sync-delay 5
+
+    # Automatic failover
+    min-replicas-to-write 1
+    min-replicas-max-lag 10
+
+    # Network
+    tcp-backlog 511
+    timeout 0
+    tcp-keepalive 300
+
+    # Performance
+    lazyfree-lazy-eviction yes
+    lazyfree-lazy-expire yes
+    lazyfree-lazy-server-del yes
+    replica-lazy-flush yes
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  labels:
+    {{- include "inkycal.labels" . | nindent 4 }}
+    app: inkycal
+    component: redis
+spec:
+  serviceName: redis-headless
+  # One master (redis-0), the others replicate it.
+  replicas: {{ $r.replicas }}
+  selector:
+    matchLabels:
+      app: inkycal
+      component: redis
+  template:
+    metadata:
+      labels:
+        app: inkycal
+        component: redis
+      annotations:
+        # The only setting in redis.conf: restart Redis when it changes.
+        inkycal/maxmemory: {{ $r.maxmemory | quote }}
+    spec:
+      automountServiceAccountToken: false # Redis does not use the Kubernetes API
+      containers:
+      - name: redis
+        image: {{ $r.image.repository }}:{{ $r.image.tag }}
+        imagePullPolicy: {{ $r.image.pullPolicy }}
+        ports:
+        - containerPort: 6379
+          protocol: TCP
+          name: redis
+        command:
+        - redis-server
+        - /usr/local/etc/redis/redis.conf
+        - --replica-announce-ip
+        - $(POD_IP)
+        env:
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        lifecycle:
+          postStart:
+            exec:
+              command:
+              - /bin/sh
+              - -c
+              - |
+                # Wait for Redis to be ready
+                until redis-cli ping > /dev/null 2>&1; do
+                  sleep 1
+                done
+
+                # Get pod ordinal from pod name (e.g., redis-1 -> 1)
+                ORDINAL=$(echo $POD_NAME | awk -F'-' '{print $NF}')
+
+                # If not redis-0, configure as replica of redis-0
+                if [ "$ORDINAL" != "0" ]; then
+                  redis-cli REPLICAOF redis-0.redis-headless.{{ .Release.Namespace }}.svc.cluster.local 6379
+                fi
+        resources:
+          {{- toYaml $r.resources | nindent 10 }}
+        volumeMounts:
+        - name: redis-config
+          mountPath: /usr/local/etc/redis
+        - name: redis-data
+          mountPath: /data
+        livenessProbe:
+          tcpSocket:
+            port: 6379
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          exec:
+            command:
+            - redis-cli
+            - ping
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        securityContext:
+          {{- include "inkycal.containerSecurity" 999 | nindent 10 }}
+      volumes:
+      - name: redis-config
+        configMap:
+          name: redis-config
+      restartPolicy: Always
+  volumeClaimTemplates:
+  - metadata:
+      name: redis-data
+      labels:
+        app: inkycal
+        component: redis
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: {{ $r.persistence.size }}
+      {{- with $r.persistence.storageClassName }}
+      storageClassName: {{ . | quote }}
+      {{- end }}
+---
+# Headless, for the StatefulSet and to read from any pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-headless
+  labels:
+    {{- include "inkycal.labels" . | nindent 4 }}
+    app: inkycal
+    component: redis
+spec:
+  type: ClusterIP
+  clusterIP: None
+  ports:
+  - name: redis
+    port: 6379
+    targetPort: 6379
+    protocol: TCP
+  selector:
+    app: inkycal
+    component: redis
+---
+# Only the master (redis-0), for writes.
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-master
+  labels:
+    {{- include "inkycal.labels" . | nindent 4 }}
+    app: inkycal
+    component: redis
+spec:
+  type: ClusterIP
+  ports:
+  - name: redis
+    port: 6379
+    targetPort: 6379
+    protocol: TCP
+  selector:
+    app: inkycal
+    component: redis
+    statefulset.kubernetes.io/pod-name: redis-0
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels:
+    {{- include "inkycal.labels" . | nindent 4 }}
+    app: inkycal
+    component: redis
+spec:
+  type: ClusterIP
+  ports:
+  - name: redis
+    port: 6379
+    targetPort: 6379
+    protocol: TCP
+  selector:
+    app: inkycal
+    component: redis
+{{- end }}
