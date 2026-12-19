@@ -88,9 +88,9 @@
       },
       "Markdig.Signed": {
         "type": "Direct",
-        "requested": "[1.6.0, )",
-        "resolved": "1.6.0",
-        "contentHash": "RA5Veyb+KV5x59fxeMzTvW0B6bfFa6td1arF9p7p67qhGlh+/Vk13SugarkqVSUwX7gD7oCPa2jtLszi8YuSHw=="
+        "requested": "[1.8.0, )",
+        "resolved": "1.8.0",
+        "contentHash": "NYhmHRCcrafeFKKAUwD6WjIol8DVI3O+RBeUTqK6oSnLMzBREojlirNs4uYdYHw88YCFpaQEfvrKDnSisfXTpA=="
       },
       "Microsoft.AspNetCore.App.Internal.Assets": {
         "type": "Direct",
