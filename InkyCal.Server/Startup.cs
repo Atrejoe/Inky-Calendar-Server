@@ -113,6 +113,13 @@ namespace InkyCal.Server
 			services.AddSingleton(imageCacheService);
 			services.AddSingleton(stringCacheService);
 
+			// With Redis, share the image generation rate limit across all pods (otherwise it applies per pod)
+			if (imageCacheService is Utils.Caching.RedisCacheService redisCacheService)
+				OpenAIService.SetRateLimiter(new Utils.RateLimiting.RedisImageGenerationRateLimiter(
+					redisCacheService.Multiplexer,
+					Config.Config.OpenAIImagePermitLimit,
+					TimeSpan.FromSeconds(Config.Config.OpenAIImageRateLimitWindowSeconds)));
+
 			// Initialize static cache services for backward compatibility
 			Utils.IPanelRendererExtensions.SetCacheService(imageCacheService);
 			Utils.DownloadCache.SetCacheService(imageCacheService);
