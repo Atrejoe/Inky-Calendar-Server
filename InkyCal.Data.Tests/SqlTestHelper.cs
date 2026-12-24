@@ -15,13 +15,9 @@ namespace InkyCal.Data.Tests
 				//act
 				await task;
 			}
-			catch (SqlException ex) when (ex.IsMissingSQLServerException()) //https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/database-engine-events-and-errors?view=sql-server-ver16
+			catch (Exception ex) when (ex.IsMissingSQLServerException()) //https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/database-engine-events-and-errors?view=sql-server-ver16
 			{
 				throw new SkipException("Connection timeout", ex);
-			}
-			catch (Xunit.Sdk.ThrowsException ex) when (ex.InnerException is SqlException sqlEx && sqlEx.IsMissingSQLServerException())
-			{
-				throw new SkipException("Connection timeout (handled ThrowsException)", ex);
 			}
 			catch (SqlException ex)
 			{
@@ -36,11 +32,7 @@ namespace InkyCal.Data.Tests
 				//act
 				return await task;
 			}
-			catch (SqlException ex) when (ex.IsMissingSQLServerException()) //https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/database-engine-events-and-errors?view=sql-server-ver16
-			{
-				throw new SkipException("Connection timeout", ex);
-			}
-			catch (Xunit.Sdk.ThrowsException ex) when (ex.InnerException is SqlException sqlEx && sqlEx.IsMissingSQLServerException())
+			catch (Exception ex) when (ex.IsMissingSQLServerException()) //https://learn.microsoft.com/en-us/sql/relational-databases/errors-events/database-engine-events-and-errors?view=sql-server-ver16
 			{
 				throw new SkipException("Connection timeout", ex);
 			}
