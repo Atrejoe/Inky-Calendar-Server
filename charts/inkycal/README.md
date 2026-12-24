@@ -120,7 +120,7 @@ before InkyCal starts on the new server, otherwise it creates an empty database:
    ```
 
    Older images have `sqlcmd` in `/opt/mssql-tools/bin`. The new server must run the same SQL
-   Server version or a newer one (the chart's default is 2022).
+   Server version or a newer one (the chart's default is 2025).
 2. Set `mssql.enabled`, `mssql.backup.enabled` and `web.replicas: 0`, and sync. SQL Server starts,
    InkyCal doesn't.
 3. Copy the backup in and restore it. `RESTORE FILELISTONLY` lists the logical file names for `MOVE`:
