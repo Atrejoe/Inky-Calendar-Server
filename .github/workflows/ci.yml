@@ -59,7 +59,7 @@ jobs:
     - name: Test
       env:
         OpenWeatherAPIKey: ${{ secrets.OpenWeatherAPIKey }}
-      run: dotnet test InkyCal.sln --no-restore --verbosity normal --logger "trx;LogFileName=test-results.trx"
+      run: dotnet test InkyCal.sln --no-restore --verbosity normal --logger "trx;LogFileName=test-results.trx" --collect "XPlat Code Coverage"
 
     - name: Upload test results
       uses: actions/upload-artifact@v7
@@ -76,6 +76,29 @@ jobs:
         name: Dotnet testresult
         path: '**/*.trx'
         reporter: dotnet-trx
+        use-actions-summary: 'false' # Separate check on the pull request, with failed tests as annotations
+        list-tests: failed
+
+    - name: Coverage report
+      uses: danielpalme/ReportGenerator-GitHub-Action@9535cb1281eb2ecd399e00e357c7edeaab0403a7 # v5.6.4
+      if: success() || failure()
+      with:
+        reports: '**/coverage.cobertura.xml'
+        targetdir: coveragereport
+        reporttypes: HtmlInline;MarkdownSummaryGithub
+        filefilters: '-**/Migrations/**' # Generated, see also .sonarcloud.properties
+
+    - name: Publish coverage in run summary
+      if: success() || failure()
+      run: cat coveragereport/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload coverage report
+      uses: actions/upload-artifact@v7
+      if: success() || failure()
+      with:
+        name: coveragereport
+        path: coveragereport
+        retention-days: 7
 
   release:
     # Runs before the Docker build, so a release commit is built with its release version
