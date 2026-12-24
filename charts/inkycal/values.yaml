@@ -153,7 +153,9 @@ mssql:
   enabled: false
   image:
     repository: mcr.microsoft.com/mssql/server
-    tag: 2022-latest
+    # SQL Server 2025. A backup restores only on the version that made it or a newer one; an existing
+    # data volume is upgraded on the first start with a newer version, which can't be undone.
+    tag: 2025-latest
     pullPolicy: IfNotPresent
   # Developer, Express, Standard, Enterprise or a product key. Express is free for production use.
   edition: Express

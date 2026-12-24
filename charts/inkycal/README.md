@@ -52,8 +52,12 @@ SQL Server takes the password only on its first start, when it sets up its data 
 later, also change it in SQL Server (`ALTER LOGIN sa WITH PASSWORD = ...`).
 
 SQL Server images are built for amd64 only; `mssql.nodeSelector` keeps it on amd64 nodes. It needs
-at least 2 GB of memory. The default edition is Express, which is free for production use (its
-databases are limited to 10 GB).
+at least 2 GB of memory. The default image is SQL Server 2025 (`mssql.image.tag: 2025-latest`) and
+the default edition Express, which is free for production use (its databases are limited to 50 GB).
+
+A backup restores only on the SQL Server version that made it or a newer one ("The database was backed
+up on a server running database version …"), so run a version at least as new as the server you move
+from. A newer version upgrades an existing data volume on its first start; that can't be undone.
 
 The data volume uses `mssql.persistence.storageClassName` (`nfs-readwriteonce` by default; empty for
 the cluster's default class). A first start may log `pod has unbound immediate PersistentVolumeClaims`
