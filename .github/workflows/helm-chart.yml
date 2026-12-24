@@ -127,7 +127,7 @@ jobs:
     - name: SQL Server backups
       run: |
         set -o pipefail
-        render() { helm template inkycal charts/inkycal --namespace inkycal --set mssql.enabled=true --set mssql.existingSecret=mssql-sa "$@"; }
+        render() { helm template inkycal charts/inkycal --namespace inkycal --kube-version "$KUBE_VERSION" --set mssql.enabled=true --set mssql.existingSecret=mssql-sa "$@"; }
         fail() { local message=$1; echo "::error::$message"; exit 1; }
         backup_claim() { local rendered=$1; grep -A2 -E '^kind: PersistentVolumeClaim' <<<"$rendered" | grep -q -E '^  name: mssql-backup$'; }
 
@@ -145,6 +145,6 @@ jobs:
         backup_claim "$out" && fail "An existing claim must not add the mssql-backup claim"
         [[ $(grep -c 'claimName: my-backups' <<<"$out") == 2 ]] || fail "SQL Server and the job must use the existing claim"
 
-        out=$(helm template inkycal charts/inkycal --namespace inkycal --set mssql.backup.enabled=true)
+        out=$(helm template inkycal charts/inkycal --namespace inkycal --kube-version "$KUBE_VERSION" --set mssql.backup.enabled=true)
         grep -q -E '^kind: CronJob' <<<"$out" && fail "Backups come only with the chart's SQL Server"
         echo "Backup checks passed"
