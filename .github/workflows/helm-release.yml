@@ -1,0 +1,67 @@
+name: Helm chart release
+
+# Publishes charts/inkycal as a Helm repository on GitHub Pages, so Argo CD (repository type Helm,
+# https://atrejoe.github.io/Inky-Calendar-Server) lists the chart's versions. Each new `version` in
+# Chart.yaml becomes a GitHub release, inkycal-<version>, holding the packaged chart, and an entry
+# in index.yaml on the gh-pages branch. The Helm chart workflow checks that a pull request
+# changing the chart bumps that version.
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - 'charts/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never two at once: both would push index.yaml to gh-pages.
+concurrency:
+  group: helm-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release the Helm chart
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Releases, and index.yaml on gh-pages
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        # chart-releaser finds the charts changed since their last release tag.
+        fetch-depth: 0
+
+    - name: Configure Git
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+    # chart-releaser adds to an existing gh-pages branch; the first release starts it, empty.
+    - name: Start the gh-pages branch
+      run: |
+        if git ls-remote --exit-code --heads origin gh-pages > /dev/null; then
+          echo "gh-pages exists."
+          exit 0
+        fi
+        empty_tree=$(git hash-object -t tree -w /dev/null)
+        commit=$(git commit-tree "$empty_tree" -m "chore: start the Helm chart repository")
+        git push origin "$commit:refs/heads/gh-pages"
+
+    # Pinned to a commit (v4.3.1): a tag can be moved to other code.
+    - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4
+
+    # Pinned to a commit (v1.9.0).
+    - uses: helm/chart-releaser-action@92c6b97fa9f664492a2592e0d1d80bc6bf378957
+      with:
+        charts_dir: charts
+        # Only chart release tags: release-please's v* tags say nothing about the chart.
+        match_tags: 'inkycal-*'
+        # A re-run, or a chart change that kept its version, publishes nothing new.
+        skip_existing: true
+        # The app's release stays the repository's latest.
+        mark_as_latest: false
+      env:
+        CR_TOKEN: ${{ secrets.GITHUB_TOKEN }}

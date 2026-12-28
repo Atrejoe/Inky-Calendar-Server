@@ -148,3 +148,44 @@ jobs:
         out=$(helm template inkycal charts/inkycal --namespace inkycal --kube-version "$KUBE_VERSION" --set mssql.backup.enabled=true)
         grep -q -E '^kind: CronJob' <<<"$out" && fail "Backups come only with the chart's SQL Server"
         echo "Backup checks passed"
+
+  version:
+    name: Chart version bumped
+    # Only a pull request has a base to compare with.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    # Merging publishes the chart's version (helm-release.yml), and Argo CD only offers versions:
+    # a change released under a version that already exists would never reach it. A version that
+    # was never released can take more changes.
+    - name: A chart change needs a version that isn't released yet
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: |
+        chart=charts/inkycal
+        fail() { echo "::error file=$chart/Chart.yaml::$1"; exit 1; }
+        version_of() { sed -n -E 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*/\1/p'; }
+
+        if git diff --quiet "$BASE_SHA" HEAD -- "$chart"; then
+          echo "The chart is unchanged."
+          exit 0
+        fi
+
+        version=$(version_of < "$chart/Chart.yaml")
+        base_version=$(git show "$BASE_SHA:$chart/Chart.yaml" 2>/dev/null | version_of || true)
+        [[ -n "$version" ]] || fail "No version in Chart.yaml"
+        echo "Chart version: ${base_version:-none} -> $version"
+
+        if [[ -n "$base_version" && "$version" != "$base_version" ]] &&
+           [[ "$(printf '%s\n' "$base_version" "$version" | sort -V | tail -n 1)" != "$version" ]]; then
+          fail "The chart version went down, from $base_version to $version"
+        fi
+        if git ls-remote --exit-code --tags origin "refs/tags/inkycal-$version" > /dev/null; then
+          fail "The chart changed, but version $version is already released: bump version in Chart.yaml (e.g. the minor for a new option, the patch for a fix)"
+        fi
+        echo "Version $version isn't released yet."
