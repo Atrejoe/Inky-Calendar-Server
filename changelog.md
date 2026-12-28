@@ -2,6 +2,19 @@
 
 Releases are versioned and this changelog is updated automatically from [Conventional Commits](https://www.conventionalcommits.org/), see [Releasing](https://github.com/Atrejoe/Inky-Calendar-Server/blob/develop/RELEASING.md).
 
+## [1.1.0](https://github.com/Atrejoe/Inky-Calendar-Server/compare/v1.0.1...v1.1.0) (2026-12-28)
+
+
+### Features
+
+* **chart:** nightly SQL Server backups, and cap SQL Server's memory ([#491](https://github.com/Atrejoe/Inky-Calendar-Server/issues/491)) ([679c757](https://github.com/Atrejoe/Inky-Calendar-Server/commit/679c7572b67742c166fcb0ab1c205293ab5a89a4))
+* deploy with a Helm chart, with an optional SQL Server ([#474](https://github.com/Atrejoe/Inky-Calendar-Server/issues/474)) ([efb40e4](https://github.com/Atrejoe/Inky-Calendar-Server/commit/efb40e48938da271a6c78ed0f32f5f1b2eb00e4e))
+
+
+### Bug fixes
+
+* address SonarCloud findings in new code on develop ([#484](https://github.com/Atrejoe/Inky-Calendar-Server/issues/484)) ([3a1263d](https://github.com/Atrejoe/Inky-Calendar-Server/commit/3a1263d94752ca647b4c0e6101e3e6a698e9d9e2))
+
 ## [1.0.1](https://github.com/Atrejoe/Inky-Calendar-Server/compare/v1.0.0...v1.0.1) (2026-12-04)
 
 
