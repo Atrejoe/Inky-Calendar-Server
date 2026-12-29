@@ -80,7 +80,7 @@ jobs:
         list-tests: failed
 
     - name: Coverage report
-      uses: danielpalme/ReportGenerator-GitHub-Action@9535cb1281eb2ecd399e00e357c7edeaab0403a7 # v5.6.4
+      uses: danielpalme/ReportGenerator-GitHub-Action@88efc4cb9f41da9b7607cac7859e842453cf97ff # v5.6.5
       if: success() || failure()
       with:
         reports: '**/coverage.cobertura.xml'
