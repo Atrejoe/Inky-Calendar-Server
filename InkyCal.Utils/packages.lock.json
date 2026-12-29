@@ -78,9 +78,9 @@
       },
       "Sentry": {
         "type": "Direct",
-        "requested": "[7.1.0, )",
-        "resolved": "7.1.0",
-        "contentHash": "bI0DJ6Zr9Q1zjwPku5rTCQ/wiOCTKowqyOhlDCIsuVJSf1a0RbItjJsbH0fTvygJi2wC0KLLxGYqBRr+aA/9Qg=="
+        "requested": "[7.1.1, )",
+        "resolved": "7.1.1",
+        "contentHash": "UKc4iypkkqxKZ4URnBZufsQJRKpH5WsjZO2jPT1LUzK/9RoWf78f+I1/S+khd4yj1VLKG7KnhPNXHjTJI/QkUA=="
       },
       "SixLabors.ImageSharp": {
         "type": "Direct",
