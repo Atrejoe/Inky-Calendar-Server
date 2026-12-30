@@ -1,0 +1,18 @@
+apiVersion: v1
+entries:
+  inkycal:
+  - apiVersion: v2
+    appVersion: "1"
+    created: "2026-12-30T08:37:58.831535226Z"
+    description: InkyCal server, with optional Redis cache, Redis Insight and SQL
+      Server
+    digest: 7b7e60da0a7b491d6ee609975cfe88e601d85ba2ee22c3400181e2057f2908bc
+    home: https://github.com/Atrejoe/Inky-Calendar-Server
+    name: inkycal
+    sources:
+    - https://github.com/Atrejoe/Inky-Calendar-Server
+    type: application
+    urls:
+    - https://github.com/Atrejoe/Inky-Calendar-Server/releases/download/inkycal-0.1.0/inkycal-0.1.0.tgz
+    version: 0.1.0
+generated: "2026-12-30T08:37:58.831547199Z"
