@@ -10,9 +10,51 @@ Deploys the InkyCal server, and optionally:
 | Nightly backups of that database | `mssql.backup.enabled` | off |
 | Ingress for the web app | `web.ingress.enabled` | off |
 
+## Installing
+
+The chart is published as a Helm repository at `https://atrejoe.github.io/Inky-Calendar-Server`:
+
 ```bash
-helm upgrade --install inkycal charts/inkycal --namespace inkycal --create-namespace -f my-values.yaml
+helm repo add inkycal https://atrejoe.github.io/Inky-Calendar-Server
+helm upgrade --install inkycal inkycal/inkycal --namespace inkycal --create-namespace -f my-values.yaml
 ```
+
+From a checkout, use the chart directory instead: `helm upgrade --install inkycal charts/inkycal …`.
+
+### Argo CD
+
+Use the Helm repository rather than the Git repository: Argo CD then lists the chart's versions in
+the *Revision* dropdown (for a Git repository it lists branches and tags). In the UI, add the
+repository under Settings, Repositories with type **Helm**, or as an Application:
+
+```yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: inkycal
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://atrejoe.github.io/Inky-Calendar-Server
+    chart: inkycal
+    targetRevision: 0.1.0 # or a range, e.g. 0.1.* to follow its patches
+    helm:
+      values: |
+        mssql:
+          enabled: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: inkycal
+```
+
+### Versions
+
+Each `version` in `Chart.yaml` is released once, as the GitHub release `inkycal-<version>`, when
+it reaches `develop` (`.github/workflows/helm-release.yml`). A pull request that changes the chart
+must therefore move it to a version that isn't released yet; CI checks this. Bump the minor for
+new options or behaviour, the patch for fixes. `appVersion` is the web image's tag, `1`: Keel
+follows InkyCal's 1.x releases, independent of the chart's version.
 
 ## Cache
 
